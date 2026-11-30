@@ -1,0 +1,94 @@
+# 8. Evaluación de arquitectura (presentación)
+
+> Proyecto WallPay · [Índice](README.md)
+
+_Estado: borrador del guion. Falta ensayar con cronómetro y construir las diapositivas._
+
+**Formato:** máximo **20 minutos** ante el comité de arquitectura. Dos personas: **A** presenta contexto y drivers; **B** presenta diseño, decisiones y riesgos. Reserva para preguntas aparte de los 20 min.
+
+## 8.1 Estructura y tiempos
+| # | Bloque | Min | Quién | Origen |
+|---|---|---|---|---|
+| 1 | Contexto del problema: negocio, usuarios y requerimientos | 3 | A | Sección 1 |
+| 2 | Drivers: metas de negocio, atributos, escenarios, restricciones y preocupaciones | 4 | A | Secciones 2, 3 y 5.2 |
+| 3 | Diseño: estilo, C4 hasta componentes y despliegue | 7 | B | Sección 5 |
+| 4 | Decisiones (ADR) | 3 | B | Sección 6 |
+| 5 | Análisis de riesgos y cierre | 3 | A | Sección 7 |
+| | **Total** | **20** | | |
+
+## 8.2 Guion por diapositiva (14 diapositivas)
+| # | Diapositiva | Mensaje que debe quedar | Min |
+|---|---|---|---|
+| 1 | Portada y agenda | Qué se va a evaluar y en qué orden | 0,5 |
+| 2 | El problema | WallPay opera en Curazao con caídas recurrentes y lentitud en los picos; la base de usuarios baja; hay doble cobro por webhooks duplicados | 1 |
+| 3 | Usuarios y requerimientos | Quiénes la usan (personas, negocios, agentes, operadores, tenants) y qué hace (RF1 a RF15) | 1,5 |
+| 4 | Objetivos de negocio | OB1 a OB5 y cómo cada uno induce un atributo | 1 |
+| 5 | Atributos y escenarios | Top 5 y árbol de utilidad; E1, E2 y E3 con sus medidas | 2 |
+| 6 | Drivers, restricciones y preocupaciones | D1 a D5, R1 a R5 y la preocupación de medir y de no sobrediseñar | 1 |
+| 7 | Estilo arquitectónico | Basada en servicios y por qué no un monolito modular ni microservicios | 1 |
+| 8 | C4 nivel 1 y 2 | Contexto y los contenedores; qué hace cada uno | 2 |
+| 9 | C4 nivel 3 | Componentes del Servicio de Transacciones (el más crítico) y, en una línea, los demás | 2 |
+| 10 | Despliegue | Zonas, réplica síncrona del ledger y región secundaria | 1 |
+| 11 | Trazabilidad driver → táctica → elemento | Cómo cada escenario se cumple (con la vista dinámica del P2P o del webhook) | 1 |
+| 12 | ADR | Las decisiones clave: 001, 002, 003 y 006; el resto en el anexo | 3 |
+| 13 | Riesgos | Evaluación filtrada (altos) y los 4 temas de riesgo | 2 |
+| 14 | Cierre | Qué se cumple, qué queda abierto y los próximos pasos | 1 |
+
+**Anexo (no se proyecta, para preguntas):** los nueve ADR completos, el registro de riesgos, los diagramas de los otros componentes y las alternativas descartadas.
+
+## 8.3 Evaluación de la arquitectura (para defenderla)
+La arquitectura se evalúa contra los escenarios. Se resume lo que el comité suele buscar: el árbol de utilidad, los riesgos y no-riesgos, los puntos de sensibilidad y de trade-off.
+
+### Árbol de utilidad
+Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H).
+
+| Atributo | Escenario | (Negocio, Riesgo) |
+|---|---|---|
+| Disponibilidad | E1 · falla de la BD del ledger | (H, H) |
+| Desempeño | E2 · contención en el pico | (H, M) |
+| Seguridad | E3 · toma de cuenta | (H, M) |
+| Consistencia | E4 · webhook duplicado | (H, M) |
+| Configurabilidad | E5 · alta de una isla | (H, M) |
+
+### Riesgos y no-riesgos
+- **Riesgos:** los de la sección 7 (R-01 a R-15), con los cuatro temas de riesgo.
+- **No-riesgos** (decisión buena con su supuesto explícito):
+  - Una BD por servicio y ACID local en el ledger: supone que el pago no cruza servicios.
+  - Notificaciones fuera de la transacción: supone que un retraso de segundos es aceptable.
+  - Validación local del JWT y del step-up token: supone que las llaves de firma se rotan y se distribuyen bien.
+
+### Puntos de sensibilidad
+- Número de réplicas y zonas del cómputo → disponibilidad y costo.
+- Tamaño de los lotes del Worker y límite de concurrencia → latencia de los pagos.
+- Umbrales de las reglas de riesgo → fricción y fraude.
+- Vida del token (15 min) → seguridad y fricción.
+
+### Puntos de trade-off
+| Decisión | Mejora | Empeora |
+|---|---|---|
+| Business Critical zona redundante (ADR-002) | Disponibilidad y RPO = 0 | Costo |
+| Bus y outbox (ADR-003) | Disponibilidad y desempeño del pago | Consistencia inmediata entre servicios y complejidad operativa |
+| Step-up (ADR-006) | Seguridad | Experiencia del usuario |
+| Base compartida con RLS (ADR-007) | Costo y velocidad de alta | Aislamiento fuerte entre tenants |
+| Servicios gruesos (ADR-001) | Simplicidad y costo | Escalado independiente |
+
+## 8.4 Preguntas probables del comité y cómo responderlas
+| Pregunta | Respuesta propuesta |
+|---|---|
+| Con ~900 usuarios, ¿por qué no un monolito modular? | La caída de Notificaciones, de los jobs o de Identidad no debe tumbar los pagos, y la empresa ya reescribe en tres servicios; el costo adicional es moderado. Se revisa con datos medidos |
+| ¿Por qué Service Bus y no HTTP o Kafka? | Quita el acoplamiento síncrono que hoy produce caídas en cascada. Un broker gestionado evita operar Kafka; el volumen no lo justifica |
+| ¿No es sobrediseño para 900 usuarios? | Cada elemento responde a un escenario; se descartaron Redis, CQRS, Event Sourcing, Cosmos y Fabric por falta de uno. La causa del dolor es la contención, no el volumen |
+| ¿Cómo garantiza RPO = 0 y RTO ≤ 60 s? | La réplica síncrona cubre RPO = 0 ante falla de nodo o zona. El RTO se verifica con un failover forzado. Ante la caída de una región, el RPO es mayor que cero (R-01) |
+| ¿Qué pasa si CyberSource envía dos veces el webhook? | El inbox deduplica por id de evento y aplica el efecto en la misma transacción del ledger (ADR-004) |
+| ¿Y si Identidad está caído? | Los pagos con un JWT vigente siguen (validación local); no se pueden iniciar sesiones ni step-ups nuevos (R-03) |
+| ¿Cómo agregan una isla nueva? | Con un alta de datos: tarifas, límites, moneda, idiomas y plantillas, propagados por eventos (ADR-007) |
+| ¿Cómo sé que cumple si no miden nada? | Por eso el ADR-009: se instrumenta y se toma una línea base antes del cutover, y las cifras se ajustan con datos |
+| ¿Qué es lo más débil de su diseño? | La migración de saldos del legacy (R-09), la región aceptada por el regulador (R-12) y que las cifras aún no están medidas (R-08) |
+| ¿Por qué el riesgo de la región no es alto? | Probabilidad baja (1) por la zona redundante, impacto alto (3): 3, medio; se mitiga con DR y un runbook |
+
+## 8.5 Lista de verificación antes de presentar
+- [ ] Ensayo con cronómetro: ≤ 20 min.
+- [ ] Cada diagrama C4 legible a distancia (mostrar uno por diapositiva y volver a la vista general antes de cambiar de nivel).
+- [ ] E4 y E5 migrados a la sección 3 y la sección 4 alineada con la 5.
+- [ ] Confirmar que toda cifra tenga respaldo.
+- [ ] Anexo y respuestas de la tabla 8.4 revisados por la pareja.
