@@ -9,7 +9,7 @@ Nueve decisiones tomadas en el diseño de la sección 5. Cada ADR usa: **Título
 ## Índice
 | ADR | Decisión | Driver | Iteración |
 |---|---|---|---|
-| 001 | Arquitectura basada en servicios con cuatro servicios de dominio | Todos | 0 |
+| 001 | Estilo: arquitectura basada en servicios con cuatro servicios de dominio y un broker de mensajes | Todos | 0 |
 | 002 | Azure SQL Business Critical, zona redundante, para el ledger | D1 | 1 |
 | 003 | Mensajería asíncrona con Azure Service Bus, outbox e inbox | D1, D2, D4 | 1, 2 |
 | 004 | Idempotencia y ledger de doble entrada append-only | D4 | 3 |
@@ -21,25 +21,58 @@ Nueve decisiones tomadas en el diseño de la sección 5. Cada ADR usa: **Título
 
 ---
 
-## ADR-001. Arquitectura basada en servicios con cuatro servicios de dominio
+## ADR-001. Arquitectura basada en servicios con cuatro servicios de dominio y un broker de mensajes
 **Estado:** Propuesto
 
-**Contexto.** La plataforma actual es un monolito distribuido: llamadas HTTP síncronas, despliegues coordinados y una base sin réplica. La empresa ya reescribe en .NET 10 con tres servicios (Onboarding/Clientes, Identidad y Transacciones). Hay ~900 usuarios y una base que desciende, y el equipo no mide la plataforma. Alternativas:
-1. **Monolito modular:** el más barato, pero un solo proceso y una sola unidad de falla: no aísla las notificaciones ni los jobs de los pagos (D1, D2) y desecha la reescritura en curso.
-2. **Microservicios finos** (por ejemplo, Ledger y Payments separados): cada servicio con su base y despliegue. El costo y la operación son los más altos, los pagos pasarían a sagas y el equipo todavía no tiene observabilidad.
-3. **Basada en servicios:** pocos servicios de dominio de grano grueso, ACID dentro de cada uno.
+**Contexto.** La plataforma actual es un monolito distribuido: llamadas HTTP síncronas, despliegues coordinados y una base sin réplica. La empresa ya reescribe en .NET 10 con tres servicios (Onboarding/Clientes, Identidad y Transacciones). Hay ~900 usuarios, una base que desciende y una plataforma que hoy no se mide. El estilo es la decisión que condiciona todas las demás: define cómo se aíslan las fallas (D1), dónde compiten los pagos por recursos (D2), si el pago puede ser una transacción local (D4) y cuánto cuesta sumar una isla y operar el sistema (D5).
 
-**Decisión.** Usaremos una **arquitectura basada en servicios** con cuatro servicios de dominio (Identidad, Clientes y Tenants, Transacciones y Notificaciones), una base por servicio y un API Gateway. El Servicio de Transacciones conserva ledger, tarifas, pagos y alcancías juntos para mantener el pago como una **transacción local**. Es la opción que cumple D1 y D2 con el menor costo: aísla fallas y escalas distintas sin pagar la complejidad de los microservicios, y conserva la reescritura en curso (tiempo de salida).
+**Criterios de decisión.** Salen de los drivers de la sección 5:
+
+| Criterio | Driver | Qué se exige |
+|---|---|---|
+| C1 Tolerancia a fallos | D1 | Que la caída de un componente (notificaciones, jobs, identidad) no tumbe los pagos: mínimo 3 de 5 |
+| C2 Capacidad de respuesta | D2 | Que los pagos no se serialicen detrás de trabajo diferido ni de cadenas síncronas largas |
+| C3 Consistencia | D4 | Que el pago sea una transacción ACID local, sin sagas entre servicios |
+| C4 Desplegabilidad y evolutividad | D5 | Desplegar y evolucionar partes por separado; sumar una isla sin tocar el resto |
+| C5 Costo y simplicidad | Preocupaciones | Costo máximo moderado ($$): la base de usuarios baja y la empresa no tiene observabilidad |
+
+La escalabilidad y la elasticidad extremas **no** son un criterio: el pico de E2 es de ~150 solicitudes en 5 min.
+
+**Alternativas consideradas.** Calificación de cada estilo de 1 a 5 en las características que importan aquí:
+
+| Estilo | Costo | Simplicidad | Tolerancia a fallos | Respuesta | Desplegabilidad | Evolutividad | Veredicto |
+|---|---|---|---|---|---|---|---|
+| Capas | $ | 5 | 1 | 3 | 1 | 1 | ✗ C1 y C4 |
+| Monolito modular | $ | 5 | 1 | 3 | 2 | 2 | ✗ C1 |
+| Microkernel | $ | 4 | 1 | 3 | 3 | 3 | ✗ C1 |
+| Tuberías y filtros | $ | 4 | 1 | 3 | 2 | 3 | ✗ no encaja con un flujo interactivo |
+| **Basada en servicios** | **$$** | **3** | **3** | **3** | **4** | **4** | ✅ cumple C1 a C5 |
+| SOA | $$$$ | 1 | 3 | 2 | 1 | 1 | ✗ C5 |
+| Microservicios | $$$$$ | 1 | 5 | 2 | 5 | 5 | ✗ C3 y C5 |
+| Basada en eventos (EDA) | $$$ | 2 | 5 | 5 | 3 | 5 | ✗ como estilo único: C3 y C5 |
+
+Por qué se descarta cada uno:
+1. **Capas, monolito modular y microkernel:** son monolíticos, con una sola unidad de despliegue y tolerancia a fallos de 1 sobre 5: la caída de cualquier parte (un job, un canal de notificación) tumba todo, que es el problema que hay que resolver (D1). El monolito modular es el más barato y es el plan de contingencia si el equipo no puede operar varios servicios. El microkernel resuelve la variación por cliente con plugins, pero la variación por isla en WallPay son parámetros (tarifas, límites, moneda, idiomas), no código distinto; se resuelve con datos (ADR-007).
+2. **Tuberías y filtros:** es para procesamiento unidireccional por etapas; un pago es una interacción con respuesta inmediata.
+3. **SOA:** parte la plataforma por capas técnicas, con un bus central y servicios reutilizables que acoplan los despliegues. Es el estilo más caro de los distribuidos y repetiría el acoplamiento que hoy duele.
+4. **Microservicios:** es el estilo con mejores calificaciones de ingeniería, pero tiene el costo más alto, la respuesta más baja (2) por la red y la seguridad en cada endpoint, y exige que cada servicio tenga su base. Partir Ledger y Payments obligaría a sagas para cada pago, y necesitar una saga señala una frontera mal trazada. Además exige observabilidad, plataforma y pruebas de contrato que hoy no existen: la empresa no mide la plataforma. Con ~900 usuarios, su ventaja (escalar por partes) no responde a ningún escenario.
+5. **Basada en eventos como estilo único:** da la mejor respuesta y tolerancia a fallos, pero los flujos no son deterministas, son difíciles de probar y dejan el saldo con consistencia eventual, inaceptable para el ledger (D4).
+6. **Basada en servicios:** pocos servicios de dominio de grano grueso, con su base y ACID local. Es el estilo distribuido más barato y simple, y la única opción que pasa todos los criterios.
+
+**Decisión.** Usaremos una **arquitectura basada en servicios**, con cuatro servicios de dominio (Identidad, Clientes y Tenants, Transacciones y Notificaciones), una base por servicio y un API Gateway delante. Los servicios se integran con un **broker de mensajes** (el estilo basado en eventos, solo en su variante de broker y solo donde da valor: integración entre servicios y notificaciones; ADR-003). Las partes críticas siguen un estilo síncrono y transaccional: el Servicio de Transacciones conserva ledger, tarifas, pagos y alcancías juntos para que el pago sea una **transacción local**.
+
+La justificación de negocio es el costo y el tiempo: es el estilo que cumple la disponibilidad (D1) y el desempeño (D2) que recuperan la confianza del usuario con el costo más bajo, y reaprovecha los tres servicios que la empresa ya construye. La justificación técnica es que aísla fallas y cargas distintas sin pagar la complejidad de los microservicios y sin perder la transacción ACID del pago.
 
 **Consecuencias.**
 - (+) Una caída de Notificaciones o de Identidad no tumba la ruta de pagos. Costo y operación moderados.
-- (+) Camino evolutivo: un servicio se puede partir después, con evidencia.
-- (−) Servicios gruesos escalan en bloque. Cuatro servicios exigen contratos y pruebas de contrato.
-- (−) Si un servicio crece, puede volverse un nuevo monolito; hay que vigilar el tamaño del Servicio de Transacciones.
+- (+) Camino evolutivo: monolito modular → servicios → microservicios selectivos. Un servicio se parte después, con evidencia.
+- (−) Los servicios gruesos escalan en bloque. Cuatro servicios exigen contratos y pruebas de contrato.
+- (−) Si el Servicio de Transacciones crece sin control, puede volverse un nuevo monolito: hay que vigilar su tamaño.
+- (−) El estilo es híbrido (servicios y broker), con más piezas que un monolito.
 
 **Cumplimiento.** Prueba de arquitectura en el pipeline (dependencias entre proyectos) que prohíba que un servicio lea la base de otro; revisión de diseño ante cualquier servicio nuevo.
 
-**Notas.** Autor: equipo del proyecto. Fecha: 2026-11-30. Aprobación: pendiente. Revisión: si el equipo supera ~12 personas o un servicio necesita escalar o desplegar de forma independiente por evidencia medida.
+**Notas.** Autor: equipo del proyecto. Fecha: 2026-11-30. Aprobación: pendiente. Se revisa si un servicio necesita escalar o desplegar de forma independiente por evidencia medida (por ejemplo, otro SLA, otra escala o aislamiento regulatorio) y se evalúa extraerlo.
 
 ---
 

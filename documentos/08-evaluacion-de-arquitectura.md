@@ -25,12 +25,12 @@ _Estado: borrador del guion. Falta ensayar con cronómetro y construir las diapo
 | 4 | Objetivos de negocio | OB1 a OB5 y cómo cada uno induce un atributo | 1 |
 | 5 | Atributos y escenarios | Top 5 y árbol de utilidad; E1, E2 y E3 con sus medidas | 2 |
 | 6 | Drivers, restricciones y preocupaciones | D1 a D5, R1 a R5 y la preocupación de medir y de no sobrediseñar | 1 |
-| 7 | Estilo arquitectónico | Basada en servicios y por qué no un monolito modular ni microservicios | 1 |
+| 7 | Estilo arquitectónico (ADR-001) | Los 8 estilos frente a 5 criterios derivados de los drivers; por qué basada en servicios y por qué se descartan monolito modular, microservicios, SOA y EDA como estilo único | 2 |
 | 8 | C4 nivel 1 y 2 | Contexto y los contenedores; qué hace cada uno | 2 |
-| 9 | C4 nivel 3 | Componentes del Servicio de Transacciones (el más crítico) y, en una línea, los demás | 2 |
-| 10 | Despliegue | Zonas, réplica síncrona del ledger y región secundaria | 1 |
+| 9 | C4 nivel 3 | Componentes del Servicio de Transacciones (el más crítico) y, en una línea, los demás | 1,5 |
+| 10 | Despliegue | Zonas, réplica síncrona del ledger y región secundaria | 0,5 |
 | 11 | Trazabilidad driver → táctica → elemento | Cómo cada escenario se cumple (con la vista dinámica del P2P o del webhook) | 1 |
-| 12 | ADR | Las decisiones clave: 001, 002, 003 y 006; el resto en el anexo | 3 |
+| 12 | ADR | Las decisiones clave: 002, 003 y 006 (el 001 ya se mostró en la diapositiva 7); el resto en el anexo | 3 |
 | 13 | Riesgos | Evaluación filtrada (altos) y los 4 temas de riesgo | 2 |
 | 14 | Cierre | Qué se cumple, qué queda abierto y los próximos pasos | 1 |
 
@@ -75,6 +75,7 @@ Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H
 ## 8.4 Preguntas probables del comité y cómo responderlas
 | Pregunta | Respuesta propuesta |
 |---|---|
+| ¿Por qué ese estilo y no otro? | Se evaluaron los 8 estilos contra 5 criterios derivados de los drivers (ADR-001). Los monolíticos tienen tolerancia a fallos de 1 sobre 5 y tumban todo ante una falla; SOA y microservicios cuestan más y exigen sagas u observabilidad que hoy no existen; EDA como único estilo deja el saldo con consistencia eventual. Basada en servicios es la única que pasa los cinco |
 | Con ~900 usuarios, ¿por qué no un monolito modular? | La caída de Notificaciones, de los jobs o de Identidad no debe tumbar los pagos, y la empresa ya reescribe en tres servicios; el costo adicional es moderado. Se revisa con datos medidos |
 | ¿Por qué Service Bus y no HTTP o Kafka? | Quita el acoplamiento síncrono que hoy produce caídas en cascada. Un broker gestionado evita operar Kafka; el volumen no lo justifica |
 | ¿No es sobrediseño para 900 usuarios? | Cada elemento responde a un escenario; se descartaron Redis, CQRS, Event Sourcing, Cosmos y Fabric por falta de uno. La causa del dolor es la contención, no el volumen |

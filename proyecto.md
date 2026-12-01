@@ -185,3 +185,7 @@ Reescritura en **.NET 10** con:
 ### 2026-11-30 — Fuera la distinción ✅/🧪 del contenido
 - Decisión del usuario: el caso se trata como real. Se eliminaron las marcas ✅/🧪 y la leyenda de todos los archivos de `documentos/` (y del README de `diagramas/`); en 1.5 y 1.6 se quitaron las columnas "Origen" y "Fuente" (la mención "reporte del PO" se conservó en el valor) y se quitaron las frases del tipo "sin validar" o "fuera del material".
 - Las secciones históricas de esta bitácora conservan las marcas. `01-instrucciones-proyecto.md`, `CLAUDE.md` y el skill siguen pidiendo la leyenda: están sin tocar a la espera de tu decisión.
+
+### 2026-11-30 — ADR del estilo reforzado (pedido del profesor)
+- El profesor espera ver el ADR de elección del estilo con alternativas y justificación. ADR-001 ahora tiene: 5 criterios de decisión derivados de los drivers, tabla de los 8 estilos con sus calificaciones (costo, simplicidad, tolerancia a fallos, respuesta, desplegabilidad, evolutividad), el motivo de cada descarte y la decisión híbrida (basada en servicios + broker).
+- S5.3 apunta al ADR-001; S8 le dedica 2 min (diap. 7) y suma la pregunta "¿por qué ese estilo?" (los tiempos siguen sumando 20 min).

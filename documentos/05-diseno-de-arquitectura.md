@@ -45,7 +45,7 @@ Los escenarios E4 y E5 completan los dos drivers del top 5 que no tenían escena
 - **Costo de Azure** frente a una base de usuarios que está en descenso.
 
 ## 5.3 Estilo arquitectónico
-**Arquitectura basada en servicios** (*service-based*): pocos servicios de dominio, de grano grueso, con su propia base, detrás de un API Gateway, más **mensajería asíncrona de tipo broker** solo para integrar y notificar. Los servicios y el broker se detallan en las iteraciones; la decisión y sus alternativas están en el ADR-001.
+**Arquitectura basada en servicios** (*service-based*): pocos servicios de dominio, de grano grueso, con su propia base, detrás de un API Gateway, más **mensajería asíncrona de tipo broker** solo para integrar y notificar. La elección compara los ocho estilos (capas, monolito modular, microkernel, tuberías y filtros, basada en servicios, SOA, microservicios y basada en eventos) contra cinco criterios derivados de los drivers; el análisis completo y los motivos de cada descarte están en el **ADR-001**. Aquí se resume la comparación con las tres alternativas más cercanas.
 
 | Se evalúa | Monolito modular | **Basada en servicios (elegido)** | Microservicios |
 |---|---|---|---|
