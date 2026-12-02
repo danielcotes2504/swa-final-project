@@ -11,6 +11,7 @@ Solo usa la biblioteca estándar de Python y el binario `dot`.
 import re
 import subprocess
 import sys
+import tempfile
 import textwrap
 from html import escape
 from pathlib import Path
@@ -448,8 +449,8 @@ def render_deployment(view):
 def main():
     parse(DSL.read_text(encoding="utf-8"))
     OUT.mkdir(parents=True, exist_ok=True)
-    dots = OUT.parent / "dot"
-    dots.mkdir(exist_ok=True)
+    tmp = tempfile.TemporaryDirectory()   # el DOT intermedio no se conserva
+    dots = Path(tmp.name)
     for v in views:
         if v["type"] == "dynamic":
             src = render_dynamic(v)

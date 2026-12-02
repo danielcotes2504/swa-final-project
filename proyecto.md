@@ -225,3 +225,10 @@ Reescritura en **.NET 10** con:
 - **S7:** matriz recalculada (total 59; filtrada 36).
 - **Verificación contra el curso:** nombres y ramas de las tácticas, patrones (Redundant Spare, Circuit Breaker, Throttling, Load Balancer, Security Gateway), tabla de "nueves" y ejemplo de SLA. Fuera del material: ley de Little, Outbox, Idempotency Key, step-up.
 - **Pendiente:** preparar la pregunta "disponibilidad frente a RPO = 0"; el ADR-001 conserva la transacción local del pago como criterio (RF3).
+
+### 2026-12-02 — Verificación de S5 y ADR-001 sobre `correcciones-revision`
+- Una primera verificación se hizo por error sobre `main` (versión anterior); quedó en la rama `respaldo-cambios-main-2026-12-02` y solo se trajo lo vigente.
+- Aplicado en `documentos/` y `entregables/`: cuantos y "basada en espacio" (9 estilos, también en S8); frase de costo de SOA; variante de base por dominio justificada; objetivo, elementos e interfaces en las iteraciones ADD; Heartbeat descrito como señal que emite el componente; vistas de componentes de Identidad, Clientes y Notificaciones completadas; mazo 4-seleccion en la tabla del skill.
+- Deducido, no tomado de las tablas por estilo: el costo $$$$$ de basada en espacio (matriz de selección, otra escala).
+
+- Por pedido del usuario: se eliminaron `diagramas/dot/` y `entregables/diagramas/` (PNG duplicados). El entregable enlaza a `../diagramas/png/` y `render.py` ya no guarda el DOT.

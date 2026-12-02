@@ -38,6 +38,17 @@ Nueve decisiones tomadas en el diseño de la sección 5. Cada ADR usa: **Título
 
 La escalabilidad y la elasticidad extremas **no** son un criterio: el pico de E2 es de ~150 solicitudes en 5 min.
 
+**Cuantos de arquitectura.** En el backend, las partes del sistema necesitan características distintas:
+
+| Cuanto | Incluye | Características dominantes |
+|---|---|---|
+| Transacciones | API, Worker y BD del Ledger (comparten la base) | Disponibilidad, desempeño y corrección del ledger |
+| Identidad | Servicio y su base | Seguridad |
+| Clientes y Tenants | Servicio y su base | Configurabilidad |
+| Notificaciones | Servicio y su base | Tolera retraso; su falla debe quedar aislada |
+
+Con más de un conjunto de características, un solo cuanto (monolito) no basta y se justifica distribuir. La integración por el bus es asíncrona y el pago no llama a otros servicios, así que los cuantos no quedan acoplados en ejecución.
+
 **Alternativas consideradas.** Calificación de cada estilo de 1 a 5 en las características que importan aquí:
 
 | Estilo | Costo | Simplicidad | Tolerancia a fallos | Respuesta | Desplegabilidad | Evolutividad | Veredicto |
@@ -50,16 +61,18 @@ La escalabilidad y la elasticidad extremas **no** son un criterio: el pico de E2
 | SOA | $$$$ | 1 | 3 | 2 | 1 | 1 | ✗ C5 |
 | Microservicios | $$$$$ | 1 | 5 | 2 | 5 | 5 | ✗ C3 y C5 |
 | Basada en eventos (EDA) | $$$ | 2 | 5 | 5 | 3 | 5 | ✗ como estilo único: C3 y C5 |
+| Basada en espacio | $$$$$ | 1 | 3 | 5 | 3 | 3 | ✗ C5 |
 
 Por qué se descarta cada uno:
 1. **Capas, monolito modular y microkernel:** son monolíticos, con una sola unidad de despliegue y tolerancia a fallos de 1 sobre 5: la caída de cualquier parte (un job, un canal de notificación) tumba todo, que es el problema que hay que resolver (D1). El monolito modular es el más barato y es el plan de contingencia si el equipo no puede operar varios servicios. El microkernel resuelve la variación por cliente con plugins, pero la variación por isla en WallPay son parámetros (tarifas, límites, moneda, idiomas), no código distinto; se resuelve con datos (ADR-007).
 2. **Tuberías y filtros:** es para procesamiento unidireccional por etapas; un pago es una interacción con respuesta inmediata.
-3. **SOA:** parte la plataforma por capas técnicas, con un bus central y servicios reutilizables que acoplan los despliegues. Es el estilo más caro de los distribuidos y repetiría el acoplamiento que hoy duele.
-4. **Microservicios:** es el estilo con mejores calificaciones de ingeniería, pero tiene el costo más alto, la respuesta más baja (2) por la red y la seguridad en cada endpoint, y exige que cada servicio tenga su base. Partir Ledger y Payments obligaría a sagas para cada pago, y necesitar una saga señala una frontera mal trazada. Además exige observabilidad, plataforma y pruebas de contrato que hoy no existen: la empresa no mide la plataforma. Con ~900 usuarios, su ventaja (escalar por partes) no responde a ningún escenario.
+3. **SOA:** parte la plataforma por capas técnicas, con un bus central y servicios reutilizables que acoplan los despliegues. Cuesta bastante más que la basada en servicios ($$$$ frente a $$) y repetiría el acoplamiento que hoy duele.
+4. **Microservicios:** es el estilo con mejores calificaciones de ingeniería, pero tiene el costo más alto, una respuesta baja (2) por la red y la seguridad en cada endpoint, y exige que cada servicio tenga su base. Partir Ledger y Payments obligaría a sagas para cada pago, y necesitar una saga señala una frontera mal trazada. Además exige observabilidad, plataforma y pruebas de contrato que hoy no existen: la empresa no mide la plataforma. Con ~900 usuarios, su ventaja (escalar por partes) no responde a ningún escenario.
 5. **Basada en eventos como estilo único:** da la mejor respuesta y tolerancia a fallos, pero los flujos no son deterministas, son difíciles de probar y dejan el saldo con consistencia eventual, inaceptable para el ledger (RF3).
-6. **Basada en servicios:** pocos servicios de dominio de grano grueso, con su base y ACID local. Es el estilo distribuido más barato y simple, y la única opción que pasa todos los criterios.
+6. **Basada en espacio:** está pensada para picos extremos de concurrencia, con datos replicados en memoria. El pico de E2 es de ~150 solicitudes en 5 min, y es de los estilos más caros y complejos.
+7. **Basada en servicios:** pocos servicios de dominio de grano grueso, con ACID local. Es el estilo distribuido más barato y simple, y la única opción que pasa todos los criterios.
 
-**Decisión.** Usaremos una **arquitectura basada en servicios**, con cuatro servicios de dominio (Identidad, Clientes y Tenants, Transacciones y Notificaciones), una base por servicio y un API Gateway delante. Los servicios se integran con un **broker de mensajes** (el estilo basado en eventos, solo en su variante de broker y solo donde da valor: integración entre servicios y notificaciones; ADR-003). Las partes críticas siguen un estilo síncrono y transaccional: el Servicio de Transacciones conserva ledger, tarifas, pagos y alcancías juntos para que el pago sea una **transacción local**.
+**Decisión.** Usaremos una **arquitectura basada en servicios**, con cuatro servicios de dominio (Identidad, Clientes y Tenants, Transacciones y Notificaciones), una base por servicio y un API Gateway delante. Lo habitual en este estilo es una base compartida; se elige la variante de una base por dominio porque la compartida sería un punto de falla común (D1), pondría a competir las cargas (D2) y reduciría el sistema a un solo cuanto. El precio es operar más bases y sincronizar datos por eventos. Los servicios se integran con un **broker de mensajes** (el estilo basado en eventos, solo en su variante de broker y solo donde da valor: integración entre servicios y notificaciones; ADR-003). Las partes críticas siguen un estilo síncrono y transaccional: el Servicio de Transacciones conserva ledger, tarifas, pagos y alcancías juntos para que el pago sea una **transacción local**.
 
 La justificación de negocio es el costo y el tiempo: es el estilo que cumple la disponibilidad (D1) y el desempeño (D2) que recuperan la confianza del usuario con el costo más bajo, y reaprovecha los tres servicios que la empresa ya construye. La justificación técnica es que aísla fallas y cargas distintas sin pagar la complejidad de los microservicios y conservando la transacción local del pago.
 

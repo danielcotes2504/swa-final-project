@@ -137,6 +137,7 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
             stepUp = component "Step-up Challenge Service" "Reto con un segundo factor que no es SMS; emite un step-up token firmado y ligado a la operación." "Servicio de dominio" "Componente"
             accountProtection = component "Account Protection" "Bloqueo de cuentas, restricción de login y revocación de accesos." "Servicio de dominio" "Componente"
             auditWriter = component "Audit Log Writer" "Registro append-only e inmutable de accesos e intentos." "Servicio de dominio" "Componente"
+            identityEvents = component "Event Relay" "Publica en el bus los eventos del outbox y consume eventos con inbox idempotente." "Hosted service" "Componente"
             twilioAdapter = component "Twilio Adapter" "OTP por SMS para enrolamiento y recuperación, con circuit breaker." "Cliente HTTP" "Componente"
         }
 
@@ -154,6 +155,8 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
         accountProtection -> identityDb "Lee y escribe" "SQL"
         auditWriter -> identityDb "Inserta (append-only)" "SQL"
         twilioAdapter -> twilio "Envía SMS" "HTTPS"
+        identityEvents -> identityDb "Lee el outbox y registra el inbox" "SQL"
+        identityEvents -> bus "Publica y consume eventos" "AMQP"
 
         # ---------- Componentes: Servicio de Clientes y Tenants ----------
         customer {
@@ -163,6 +166,7 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
             kycInbox = component "KYC Webhook Inbox" "Verifica la firma, deduplica los callbacks de Shufti y aplica el resultado una sola vez." "ASP.NET Core minimal API" "Componente"
             tenantConfig = component "Tenant Configuration Module" "Tarifas, límites, feature flags, moneda e idiomas por tenant; versionado; publica eventos de cambio por outbox." "Módulo de dominio" "Componente"
             contacts = component "Contacts & Groups" "Contactos, favoritos, invitaciones y grupos de pago." "Módulo de dominio" "Componente"
+            customerEvents = component "Event Relay" "Publica en el bus los eventos del outbox, como los cambios de configuración, y consume eventos con inbox idempotente." "Hosted service" "Componente"
             backofficeApi = component "Back-office API" "Colas de KYC, gestión de clientes y configuración de tenants, con RBAC y auditoría." "ASP.NET Core minimal API" "Componente"
         }
 
@@ -181,11 +185,14 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
         tenantConfig -> customerDb "Lee y escribe (versionado y outbox)" "SQL"
         contacts -> customerDb "Lee y escribe" "SQL"
         kycInbox -> customerDb "Registra el id del evento (inbox)" "SQL"
+        customerEvents -> customerDb "Lee el outbox y registra el inbox" "SQL"
+        customerEvents -> bus "Publica y consume eventos" "AMQP"
 
         # ---------- Componentes: Servicio de Notificaciones ----------
         notifications {
             eventConsumers = component "Event Consumers" "Suscripciones al bus; inbox idempotente y reintentos con cola de mensajes fallidos." "Hosted service" "Componente"
             templateRenderer = component "Template Renderer" "Resuelve plantillas por tenant e idioma, con caché de 60 s." "Servicio de dominio" "Componente"
+            notifTenantCache = component "Tenant Config Cache" "Réplica local y versionada de la configuración de cada tenant (idiomas y canales); se actualiza por eventos." "Caché en proceso" "Componente"
             preferences = component "Preference Manager" "Aplica las preferencias del usuario (activado, desactivado u opt-in)." "Servicio de dominio" "Componente"
             pushAdapter = component "Push Adapter" "Envía push con retry y circuit breaker." "Cliente HTTP" "Componente"
             emailAdapter = component "Email Adapter" "Envía correos con retry y circuit breaker." "Cliente HTTP" "Componente"
@@ -194,6 +201,8 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
 
         eventConsumers -> bus "Consume eventos" "AMQP"
         eventConsumers -> preferences "Filtra por preferencias"
+        eventConsumers -> notifTenantCache "Actualiza la configuración"
+        templateRenderer -> notifTenantCache "Lee idioma del tenant"
         eventConsumers -> templateRenderer "Renderiza el mensaje"
         eventConsumers -> pushAdapter "Despacha push"
         eventConsumers -> emailAdapter "Despacha email"
