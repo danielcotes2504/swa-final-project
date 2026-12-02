@@ -1,6 +1,6 @@
 # Diagramas C4 de WallPay (TO-BE recomendado)
 
-- `workspace.dsl`: modelo y vistas en DSL de Structurizr (fuente de verdad). 10 vistas: contexto, contenedores, 5 de componentes, despliegue en Azure y 2 dinámicas.
+- `workspace.dsl`: modelo y vistas en DSL de Structurizr (fuente de verdad). 7 vistas: contexto, contenedores y 5 de componentes.
 - `png/`: renders. `dot/`: el DOT intermedio.
 - `render.py`: renderiza el DSL a PNG con Graphviz (`python3 render.py`). Solo necesita Python 3 y `dot`; no usa Docker.
 

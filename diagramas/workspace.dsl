@@ -204,72 +204,6 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
         pushAdapter -> pushProv "Envía push" "HTTPS"
         emailAdapter -> emailProv "Envía correos" "HTTPS"
         smsAdapter -> twilio "Envía SMS" "HTTPS"
-
-        # ---------- Despliegue ----------
-        production = deploymentEnvironment "Produccion" {
-
-            deploymentNode "Teléfono del usuario" "iOS / Android" "" {
-                containerInstance mobile
-            }
-            deploymentNode "Navegador del operador" "Chrome, Edge o Firefox" "" {
-                containerInstance portal
-            }
-
-            azure = deploymentNode "Microsoft Azure: región primaria" "Con zonas de disponibilidad (región por definir)" "Azure" {
-
-                aca = deploymentNode "Azure Container Apps (zone-redundant)" "Al menos 2 réplicas de cada servicio en zonas distintas" "Azure Container Apps" {
-                    z1 = deploymentNode "Réplicas en zona 1" "" "" {
-                        containerInstance gateway
-                        containerInstance identity
-                        containerInstance customer
-                        containerInstance transactions
-                        containerInstance txWorker
-                        containerInstance notifications
-                    }
-                    z2 = deploymentNode "Réplicas en zona 2" "" "" {
-                        containerInstance gateway
-                        containerInstance identity
-                        containerInstance customer
-                        containerInstance transactions
-                        containerInstance txWorker
-                        containerInstance notifications
-                    }
-                }
-
-                sqlLedger = deploymentNode "Azure SQL Database: ledger" "Business Critical, zone-redundant" "Azure SQL Database" {
-                    ledgerPrimary = deploymentNode "Réplica primaria (zona 1)" "" "" {
-                        containerInstance ledgerDb
-                    }
-                    ledgerSecondary = deploymentNode "Réplica secundaria síncrona y legible (zona 2)" "" "" {
-                        containerInstance ledgerDb
-                    }
-                }
-
-                sqlOthers = deploymentNode "Azure SQL Database: otros servicios" "Zone-redundant" "Azure SQL Database" {
-                    containerInstance identityDb
-                    containerInstance customerDb
-                    containerInstance notificationsDb
-                }
-
-                sbus = deploymentNode "Azure Service Bus" "Zone-redundant (nivel por validar)" "Azure Service Bus" {
-                    containerInstance bus
-                }
-
-                keyvault = infrastructureNode "Azure Key Vault" "Secretos, llaves y certificados" "Azure Key Vault"
-                monitor = infrastructureNode "Azure Monitor / Application Insights" "Telemetría con OpenTelemetry: trazas, métricas y logs" "Azure Monitor"
-            }
-
-            dr = deploymentNode "Microsoft Azure: región secundaria (DR)" "Recuperación ante la caída de una región" "Azure" {
-                ledgerDr = deploymentNode "Azure SQL failover group" "Réplica asíncrona del ledger" "Azure SQL Database" {
-                    containerInstance ledgerDb
-                }
-            }
-
-            aca -> keyvault "Lee secretos con identidad administrada"
-            aca -> monitor "Envía telemetría" "OTLP"
-            ledgerPrimary -> ledgerSecondary "Replicación síncrona (RPO = 0)"
-            ledgerPrimary -> ledgerDr "Replicación asíncrona entre regiones"
-        }
     }
 
     views {
@@ -307,38 +241,6 @@ workspace "WallPay" "Arquitectura TO-BE recomendada para WallPay (Leeward Fintec
         component notifications "07-componentes-notificaciones" "Nivel 3. Componentes del Servicio de Notificaciones." {
             include *
             autolayout tb
-        }
-
-        deployment wallpay "Produccion" "08-despliegue" "Despliegue en Azure: zonas de disponibilidad y región secundaria." {
-            include *
-            autolayout lr
-        }
-
-        dynamic wallpay "09-dinamico-p2p-stepup" "Transferencia P2P a un beneficiario nuevo con step-up (escenario E3 y consistencia)." {
-            persona -> mobile "Ordena una transferencia a un beneficiario nuevo"
-            mobile -> gateway "Envía la transferencia con Idempotency-Key"
-            gateway -> transactions "Valida el JWT y enruta; el riesgo exige step-up"
-            mobile -> gateway "Responde el reto con un segundo factor no SMS"
-            gateway -> identity "Valida el reto y emite el step-up token"
-            mobile -> gateway "Reintenta con el step-up token y la misma Idempotency-Key"
-            gateway -> transactions "Valida el token y el riesgo"
-            transactions -> ledgerDb "Asienta ledger y outbox en una transacción local"
-            txWorker -> ledgerDb "Lee el evento pendiente del outbox"
-            txWorker -> bus "Publica TransferCompleted"
-            notifications -> bus "Consume el evento (inbox idempotente)"
-            notifications -> pushProv "Notifica al titular"
-            autolayout lr
-        }
-
-        dynamic wallpay "10-dinamico-webhook" "Webhook duplicado de CyberSource procesado una sola vez (consistencia)." {
-            cybersource -> gateway "Envía el webhook de pago (puede llegar dos veces)"
-            gateway -> transactions "Enruta el webhook"
-            transactions -> ledgerDb "Inserta el id del evento (inbox) y aplica el efecto en una transacción; si ya existe, lo ignora"
-            txWorker -> ledgerDb "Lee el evento pendiente del outbox"
-            txWorker -> bus "Publica PaymentConfirmed"
-            notifications -> bus "Consume el evento"
-            notifications -> emailProv "Envía el comprobante"
-            autolayout lr
         }
 
         styles {
