@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>WallPay · Arquitectura de Software</title>
+<style>
+:root{
+  --ink:#0b1533;--ink2:#47527a;--mut:#7a84a8;--line:#dfe5f5;--bg:#f5f8ff;--card:#ffffffd9;
+  --blue:#2a78d6;--violet:#4a3aa7;--aqua:#1baf7a;--amber:#eda100;
+  --good:#0ca30c;--warn:#fab219;--crit:#d03b3b;
+  --grad:linear-gradient(100deg,#2a78d6,#4a3aa7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#e9eefb;color:var(--ink);font-family:Inter,"Segoe UI",Ubuntu,Roboto,system-ui,sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center;background:var(--bg);overflow:hidden;box-shadow:0 30px 80px #2a3a7a26}
+#stage::before{content:"";position:absolute;inset:-60px;background:
+  linear-gradient(#2a78d610 1px,transparent 1px) 0 0/48px 48px,
+  linear-gradient(90deg,#2a78d610 1px,transparent 1px) 0 0/48px 48px;animation:drift 30s linear infinite;
+  -webkit-mask:radial-gradient(ellipse at 70% 20%,#000,transparent 75%);mask:radial-gradient(ellipse at 70% 20%,#000,transparent 75%)}
+@keyframes drift{to{transform:translate(48px,48px)}}
+.orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.35;pointer-events:none;animation:float 14s ease-in-out infinite alternate}
+.o1{width:480px;height:480px;background:#8fc2ff;top:-180px;right:-100px}
+.o2{width:420px;height:420px;background:#c9bcff;bottom:-200px;left:-120px;animation-delay:-6s}
+.o3{width:260px;height:260px;background:#a8f0d6;bottom:-120px;right:260px;animation-delay:-3s}
+@keyframes float{to{transform:translate(60px,40px) scale(1.12)}}
+
+.slide{position:absolute;inset:0;padding:46px 70px 66px;display:none;flex-direction:column}
+.slide.on{display:flex}
+.kicker{font-size:14px;letter-spacing:.24em;text-transform:uppercase;font-weight:700;color:var(--blue);display:flex;gap:12px;align-items:center}
+.kicker::before{content:"";width:34px;height:3px;border-radius:3px;background:var(--grad)}
+h1{font-size:96px;line-height:1;letter-spacing:-.035em}
+h2{font-size:39px;letter-spacing:-.022em;margin:9px 0 22px;line-height:1.12}
+h3{font-size:19px;margin-bottom:10px;letter-spacing:-.01em}
+.g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+p,li,td,th{font-size:16px;line-height:1.45}
+.sub{color:var(--ink2);font-size:19px}
+.nw{white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;box-shadow:0 12px 32px #2a3a7a12;backdrop-filter:blur(8px);position:relative}
+.card.accent::before{content:"";position:absolute;left:22px;right:22px;top:-1px;height:3px;background:var(--grad);border-radius:0 0 4px 4px}
+.grid{display:grid;gap:18px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.c5{grid-template-columns:repeat(5,1fr)}
+.num{font-size:58px;font-weight:800;letter-spacing:-.04em;line-height:1.05}
+.lbl{color:var(--ink2);font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:3px 11px;background:#e8f0ff;color:#1c56a8;white-space:nowrap}
+.tag.v{background:#eeebff;color:var(--violet)}
+.tag.q{background:#eef1f9;color:var(--ink2)}
+ul{list-style:none}
+li{position:relative;padding-left:20px;margin:6px 0}
+li::before{content:"";position:absolute;left:2px;top:.55em;width:8px;height:8px;border-radius:3px;background:var(--grad)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);padding:7px 10px;border-bottom:2px solid var(--line)}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+
+/* entradas animadas */
+.in{opacity:0;transform:translateY(20px)}
+.on .in{animation:in .65s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--d,0)*90ms)}
+@keyframes in{to{opacity:1;transform:none}}
+
+/* pasos dentro de una diapositiva */
+.step{display:none;flex:1;min-height:0;flex-direction:column}
+.step.on{display:flex}
+.tabs{display:flex;gap:8px;margin:-8px 0 16px}
+.tabs button{border:1px solid var(--line);background:#fff;color:var(--ink2);font:600 14px inherit;font-family:inherit;border-radius:99px;padding:7px 17px;cursor:pointer}
+.tabs button.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 8px 18px #2a78d640}
+
+/* barra inferior */
+#bar{position:absolute;left:70px;right:70px;bottom:18px;display:flex;align-items:center;gap:18px;font-size:13px;color:var(--mut);z-index:5}
+#track{flex:1;height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+#fill{height:100%;width:0;background:var(--grad);transition:width .5s}
+#who{font-weight:700;color:var(--ink2)}
+#clock{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink);cursor:pointer}
+#clock.late{color:var(--crit)}
+
+/* portada */
+.cover{justify-content:center}
+.people{display:flex;gap:18px;margin-top:36px}
+.person{display:flex;gap:14px;align-items:center;min-width:330px}
+.ava{width:54px;height:54px;border-radius:16px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px}
+.agenda{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:40px}
+.agenda b{display:block;font-size:30px}
+.ring{position:absolute;right:110px;top:150px;width:370px;height:370px}
+.ring circle{fill:none;stroke-width:1.5}
+.spin{transform-origin:185px 185px;animation:spin 18s linear infinite}
+.spin.r{animation-duration:26s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* barras */
+.hbar{display:grid;grid-template-columns:170px 1fr 110px;gap:14px;align-items:center;margin:13px 0}
+.hbar .t{height:20px;position:relative}
+.hbar .f{height:100%;width:0;border-radius:0 4px 4px 0;background:var(--blue);min-width:3px;transition:width 1.4s cubic-bezier(.2,.8,.2,1) .3s}
+.on .hbar .f{width:var(--w)}
+.hbar .v{font-weight:800;font-variant-numeric:tabular-nums}
+.hbar:hover .f{filter:brightness(1.12)}
+
+.six{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.six .card{padding:12px 16px}
+.six small{display:block;font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:var(--blue);margin-bottom:3px}
+.six p{font-size:15px}
+.measure{display:flex;gap:14px}
+.measure .card{flex:1;text-align:center;padding:12px}
+.measure .num{font-size:39px}
+
+/* failover */
+.node{fill:#fff;stroke:var(--blue);stroke-width:2}
+.flow{stroke:var(--blue);stroke-width:2.5;fill:none;stroke-dasharray:7 7;animation:dash .7s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-14}}
+.dead{animation:die 7s infinite}
+@keyframes die{0%,24%{stroke:#2a78d6;fill:#fff}28%,90%{stroke:#d03b3b;fill:#fdeaea}100%{stroke:#2a78d6;fill:#fff}}
+.pri{animation:pri 7s infinite}
+@keyframes pri{0%,24%{opacity:1}30%,92%{opacity:0}100%{opacity:1}}
+.sec{animation:sec 7s infinite}
+@keyframes sec{0%,34%{opacity:0}42%,90%{opacity:1}100%{opacity:0}}
+svg text{font-family:inherit;fill:var(--ink);font-size:15px}
+svg .s{font-size:12px;fill:var(--ink2)}
+
+.dots{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start}
+.dots i{width:13px;height:16px;border-radius:5px;background:var(--blue);opacity:0}
+.on .dots i{animation:pop .4s forwards;animation-delay:calc(var(--i)*35ms)}
+@keyframes pop{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+
+.stream{height:62px;position:relative;overflow:hidden;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.stream i{position:absolute;width:10px;height:10px;border-radius:50%;left:-14px;animation:run linear infinite}
+@keyframes run{to{left:102%}}
+
+/* estilos */
+.styles td,.styles th{padding:5px 9px;font-size:14.5px;text-align:center}
+.styles td:first-child,.styles th:first-child{text-align:left}
+.styles tr.win td{background:#e6f0ff;font-weight:800;border-bottom-color:#b9d2f5}
+.meter{display:inline-flex;gap:3px;vertical-align:middle}
+.meter i{width:11px;height:11px;border-radius:3px;background:#dde4f4}
+.meter i.f{background:var(--blue)}
+.no{color:var(--crit);font-weight:700}.ok{color:#087a08;font-weight:800}
+
+/* diagramas */
+.dia{flex:1;min-height:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px;cursor:zoom-in;position:relative;box-shadow:0 12px 32px #2a3a7a12}
+.dia img{width:100%;height:100%;object-fit:contain}
+.dia span{position:absolute;right:12px;bottom:10px;font-size:12px;font-weight:700;background:var(--ink);color:#fff;padding:4px 11px;border-radius:99px}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:1fr 430px;gap:20px}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.thumbs .card{cursor:zoom-in;padding:10px 13px}
+.thumbs b{display:block;font-size:14.5px}.thumbs span{font-size:12.5px;color:var(--ink2)}
+.mini td{font-size:14px;padding:5px 8px}
+#zoom{position:fixed;inset:0;background:#fffffffa;z-index:50;display:none;overflow:hidden;cursor:grab}
+#zoom.on{display:block}
+#zoom img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}
+#zoom div{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:8px 18px;font-size:13px;white-space:nowrap}
+
+/* trazabilidad */
+.trace{display:grid;grid-template-columns:230px 36px 1fr 36px 1fr 150px;align-items:center;gap:8px;margin-bottom:13px}
+.trace .card{padding:12px 16px;min-height:96px;display:flex;flex-direction:column;justify-content:center}
+.arrow{height:3px;background:linear-gradient(90deg,var(--blue),var(--violet));border-radius:3px;transform:scaleX(0);transform-origin:left}
+.on .arrow{animation:grow .6s forwards;animation-delay:calc(var(--d)*180ms)}
+@keyframes grow{to{transform:none}}
+
+/* riesgos */
+.heat{display:grid;grid-template-columns:96px repeat(3,1fr);grid-template-rows:repeat(3,124px) 30px;gap:4px}
+.heat .ax{display:grid;place-items:center;font-size:13px;color:var(--ink2);font-weight:700;text-align:center}
+.cell{border-radius:10px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;border:1px solid #0000000d}
+.cell u{width:100%;text-decoration:none;font-size:12px;font-weight:800;display:flex;justify-content:space-between}
+.lo{background:#e5f6e5}.md{background:#fff2d1}.hi{background:#fbdede}
+.rk{font:700 13px inherit;font-family:inherit;border:0;background:#fff;border-radius:7px;padding:3px 7px;box-shadow:0 2px 6px #0b153322;cursor:pointer;color:var(--ink)}
+.rk.on,.rk:hover{background:var(--ink);color:#fff}
+.mit td{font-size:13px;padding:3.6px 8px;line-height:1.3}
+.mit th{padding:4px 8px}
+.lvl{font-weight:800;white-space:nowrap}
+.lvl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+
+#notes{position:absolute;left:30px;right:30px;bottom:48px;max-height:46%;overflow:auto;background:#fff;border:2px solid var(--blue);border-radius:16px;padding:16px 22px;display:none;z-index:20;box-shadow:0 20px 60px #0b153340}
+#notes.on{display:block}
+#notes p,#notes li{font-size:16px;margin-bottom:6px}
+#over{position:absolute;inset:0;background:#f5f8fffa;z-index:30;display:none;grid-template-columns:repeat(4,1fr);gap:16px;padding:60px 70px;align-content:center}
+#over.on{display:grid}
+#over button{font-family:inherit;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;min-height:112px;font-size:17px;font-weight:700;color:var(--ink)}
+#over button small{display:block;color:var(--mut);font-weight:600;margin-bottom:6px}
+#over button:hover{border-color:var(--blue)}
+#help{position:absolute;right:70px;top:18px;font-size:12px;color:var(--mut);z-index:5}
+
+.static *,.static *::before{animation:none!important;transition:none!important}
+.static .in{opacity:1;transform:none}.static .dots i{opacity:1}.static .arrow{transform:none}.static .sec{opacity:0}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.in{opacity:1;transform:none}.dots i{opacity:1}.arrow{transform:none}.sec{opacity:0}}
+</style>
+</head>
+<body>
+<div id="stage">
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<div id="help">← → avanzar · P vista del presentador · N notas · O índice · T reloj · F pantalla completa</div>
+
+<!-- 1 -->
+<section class="slide cover" data-min="0.5" data-who="d" data-title="Portada y agenda">
+  <svg class="ring" viewBox="0 0 370 370" aria-hidden="true">
+    <g class="spin"><circle cx="185" cy="185" r="170" stroke="#2a78d655" stroke-dasharray="4 10"/><circle cx="355" cy="185" r="9" style="fill:#2a78d6"/></g>
+    <g class="spin r"><circle cx="185" cy="185" r="122" stroke="#4a3aa766"/><circle cx="185" cy="63" r="7" style="fill:#4a3aa7"/></g>
+    <g class="spin"><circle cx="185" cy="185" r="76" stroke="#1baf7a88" stroke-dasharray="30 12"/></g>
+    <text x="185" y="180" text-anchor="middle" style="font-size:44px;font-weight:800">99,95%</text><text x="185" y="208" text-anchor="middle" class="s">objetivo de disponibilidad</text>
+  </svg>
+  <div class="kicker in">Arquitectura de Software · Pontificia Universidad Javeriana</div>
+  <h1 class="in" style="--d:1;margin-top:20px"><span class="g">WallPay</span></h1>
+  <p class="sub in" style="--d:2;font-size:28px;max-width:860px;margin-top:12px">Una billetera digital que tiene que estar disponible cuando la gente necesita pagar.</p>
+  <p class="lbl in" style="--d:3;margin-top:8px">Leeward Fintech Group · propuesta de arquitectura TO-BE</p>
+  <div class="people in" style="--d:4">
+    <div class="card person"><div class="ava">DC</div><div><b>Daniel Cotes</b><div class="lbl">Contexto, drivers, riesgos y cierre</div></div></div>
+    <div class="card person"><div class="ava">AG</div><div><b>Andrés Gómez</b><div class="lbl">Diseño y decisiones de arquitectura</div></div></div>
+  </div>
+  <div class="agenda">
+    <div class="card in" style="--d:5"><b class="g">01</b>Contexto del problema<div class="lbl">3 min</div></div>
+    <div class="card in" style="--d:6"><b class="g">02</b>Drivers de arquitectura<div class="lbl">4 min</div></div>
+    <div class="card in" style="--d:7"><b class="g">03</b>Diseño y modelo C4<div class="lbl">7 min</div></div>
+    <div class="card in" style="--d:8"><b class="g">04</b>Decisiones (ADR)<div class="lbl">3 min</div></div>
+    <div class="card in" style="--d:9"><b class="g">05</b>Riesgos y cierre<div class="lbl">3 min</div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-min="1" data-who="d" data-title="El problema">
+  <div class="kicker">Contexto del problema</div>
+  <h2>Hoy la plataforma falla <span class="g">todos los días</span></h2>
+  <div class="grid c4">
+    <div class="card accent in"><div class="num g">~<span data-count="6">6</span></div><div class="lbl">caídas totales <b>al día</b></div></div>
+    <div class="card accent in" style="--d:1"><div class="num g"><span data-count="20">20</span>–<span data-count="30">30</span></div><div class="lbl">minutos dura cada caída</div></div>
+    <div class="card accent in" style="--d:2"><div class="num g"><span data-count="60">60</span>–<span data-count="90">90</span> h</div><div class="lbl">de caída estimada al mes</div></div>
+    <div class="card accent in" style="--d:3"><div class="num g">~<span data-count="88">88</span>–<span data-count="92">92</span>%</div><div class="lbl">disponibilidad estimada</div></div>
+  </div>
+  <div class="card in" style="--d:4;margin-top:18px">
+    <h3>Horas de caída al mes: hoy frente al objetivo</h3>
+    <div class="hbar" title="Estimación a partir del reporte del Product Owner: hasta 90 h al mes"><span>Hoy (máximo)</span><div class="t"><div class="f" style="--w:100%"></div></div><span class="v">90 h</span></div>
+    <div class="hbar" title="Estimación a partir del reporte del Product Owner: desde 60 h al mes"><span>Hoy (mínimo)</span><div class="t"><div class="f" style="--w:66.7%"></div></div><span class="v">60 h</span></div>
+    <div class="hbar" title="SLA de 99,95%: máximo 21,6 minutos de caída no planificada al mes"><span>Objetivo 99,95%</span><div class="t"><div class="f" style="--w:.4%;background:var(--violet)"></div></div><span class="v">21,6 min</span></div>
+    <p class="lbl">Fuente: reporte del Product Owner. La empresa no instrumenta la plataforma.</p>
+  </div>
+  <div class="grid c4" style="margin-top:18px">
+    <div class="card in" style="--d:6"><h3>Lentitud</h3><p>Transferencias y recargas tardan o se interrumpen; peor los días 15, 30 y en festividades.</p></div>
+    <div class="card in" style="--d:7"><h3>Doble cobro</h3><p>Webhooks duplicados y reintentos del usuario cuando no sabe si se cobró.</p></div>
+    <div class="card in" style="--d:8"><h3>Expansión bloqueada</h3><p>Cada tenant nuevo exige cambiar código y desplegar de forma coordinada.</p></div>
+    <div class="card in" style="--d:9"><h3>Confianza</h3><p>La base de usuarios <b>está disminuyendo</b>.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-min="1.5" data-who="d" data-title="Usuarios y requerimientos">
+  <div class="kicker">Contexto del problema</div>
+  <h2>Quiénes la usan y <span class="g">qué debe hacer</span></h2>
+  <div class="grid c5">
+    <div class="card in"><h3>Personas</h3><p>Transfieren, pagan por QR, recargan y ahorran.</p></div>
+    <div class="card in" style="--d:1"><h3>Negocios y comercios</h3><p>Cobran por QR y pagan comisión.</p></div>
+    <div class="card in" style="--d:2"><h3>Agentes</h3><p>Puntos físicos que recargan saldo.</p></div>
+    <div class="card in" style="--d:3"><h3>Back-office</h3><p>Revisan KYC, aprueban retiros y dan soporte.</p></div>
+    <div class="card in" style="--d:4"><h3>Tenants y regulador</h3><p>Cada isla configura lo suyo y exige cumplimiento.</p></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 330px;gap:18px;margin-top:18px">
+    <div class="card in" style="--d:5"><h3>Requerimientos funcionales · 15 módulos</h3>
+      <div id="rfs" class="grid c3" style="gap:9px"></div></div>
+    <div class="col">
+      <div class="card accent in" style="--d:6"><div class="num g" data-count="22">22</div><div class="lbl">épicas en el backlog</div></div>
+      <div class="card accent in" style="--d:7"><div class="num g">~<span data-count="210">210</span></div><div class="lbl">features e historias</div></div>
+      <div class="card accent in" style="--d:8"><div class="num g" data-count="8">8</div><div class="lbl">tipos de transacción con tarifa configurable</div></div>
+      <div class="card in" style="--d:9"><h3>Integraciones</h3><span class="tag">CyberSource</span> <span class="tag">Shufti</span> <span class="tag">Twilio</span> <span class="tag">Email</span> <span class="tag">Push</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-min="1" data-who="d" data-title="Objetivos de negocio">
+  <div class="kicker">Drivers · metas del negocio</div>
+  <h2>Cinco objetivos que <span class="g">inducen la arquitectura</span></h2>
+  <div id="obs" class="col" style="gap:14px"></div>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-min="2" data-who="d" data-title="Atributos y escenarios">
+  <div class="kicker">Drivers · atributos de calidad</div>
+  <h2>Top 5 y <span class="g">tres escenarios</span></h2>
+  <div class="tabs"><button>Top 5 y árbol de utilidad</button><button>E1 · Disponibilidad</button><button>E2 · Desempeño</button><button>E3 · Seguridad</button></div>
+
+  <div class="step">
+    <div class="grid c5">
+      <div class="card accent in"><div class="num g">1</div><h3>Disponibilidad</h3><p class="lbl">Una billetera caída devuelve al usuario al efectivo.</p></div>
+      <div class="card accent in" style="--d:1"><div class="num g">2</div><h3>Desempeño</h3><p class="lbl">La degradación coincide con el momento de más valor.</p></div>
+      <div class="card accent in" style="--d:2"><div class="num g">3</div><h3>Seguridad</h3><p class="lbl">Dominio regulado: una brecha pone en riesgo la licencia.</p></div>
+      <div class="card accent in" style="--d:3"><div class="num g">4</div><h3>Configurabilidad</h3><p class="lbl">Cada isla nueva cuesta código y despliegues.</p></div>
+      <div class="card accent in" style="--d:4"><div class="num g">5</div><h3>Observabilidad</h3><p class="lbl">Sin medición no se puede verificar nada.</p></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin-top:18px">
+      <div class="card in" style="--d:5"><h3>Árbol de utilidad (valor de negocio, riesgo técnico)</h3>
+        <table><tr><th>Atributo</th><th>Refinamiento</th><th>Escenario</th><th>(N, R)</th></tr>
+        <tr><td><b>Disponibilidad</b></td><td>Falla de la BD del ledger</td><td><span class="tag">E1</span></td><td><b>(H, H)</b></td></tr>
+        <tr><td><b>Desempeño</b></td><td>Contención en la carga pico</td><td><span class="tag">E2</span></td><td>(H, M)</td></tr>
+        <tr><td><b>Seguridad</b></td><td>Toma de cuenta</td><td><span class="tag">E3</span></td><td>(H, M)</td></tr>
+        <tr><td>Configurabilidad</td><td>Alta de una isla nueva</td><td><span class="tag q">sin escenario</span></td><td>(H, M)</td></tr>
+        <tr><td>Observabilidad</td><td>Medir disponibilidad, latencia y errores</td><td><span class="tag q">sin escenario</span></td><td>(H, L)</td></tr></table></div>
+      <div class="card in" style="--d:6"><h3>Enfoque: disponibilidad, no consistencia</h3>
+        <p>Ante una partición de red no se pueden garantizar las dos (CAP), y perseguir ambas lleva a la arquitectura genérica que intenta soportarlo todo: el caso del <i>Vasa</i>.</p>
+        <p style="margin-top:10px">La corrección del ledger (sin dobles cobros) sigue siendo un <b>requisito funcional</b>.</p>
+        <p class="lbl" style="margin-top:10px">Trade-offs: seguridad ↔ desempeño · observabilidad ↔ costo · configurabilidad ↔ aislamiento.</p></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="six">
+      <div class="card in"><small>Fuente</small><p>Interna: falla de hardware o software en el servidor de base de datos.</p></div>
+      <div class="card in" style="--d:1"><small>Estímulo</small><p>Caída: el nodo primario de la BD del ledger deja de responder.</p></div>
+      <div class="card in" style="--d:2"><small>Artefacto</small><p>BD del ledger del servicio de Transacciones.</p></div>
+      <div class="card in" style="--d:3"><small>Ambiente</small><p>Operación normal, hora pico de un día de pago.</p></div>
+      <div class="card in" style="--d:4;grid-column:span 2"><small>Respuesta</small><p>Detecta la falla, la enmascara (las solicitudes en curso se reintentan), continúa sobre la réplica e informa al operador.</p></div>
+    </div>
+    <div class="card in" style="--d:5;margin-top:12px;padding:6px 20px">
+      <svg viewBox="0 0 1400 190" width="100%" height="190" role="img" aria-label="La base primaria cae y la réplica síncrona toma su lugar">
+        <rect class="node" x="40" y="60" width="240" height="70" rx="14"/><text x="160" y="92" text-anchor="middle">Servicio de</text><text x="160" y="113" text-anchor="middle">Transacciones</text>
+        <path class="flow pri" d="M280 95 C440 95 460 42 620 42"/><path class="flow sec" d="M280 95 C440 95 460 148 620 148"/>
+        <rect class="node dead" x="620" y="8" width="300" height="68" rx="14"/><text x="770" y="36" text-anchor="middle">BD primaria · zona 1</text><text class="s" x="770" y="57" text-anchor="middle">falla y se retira del servicio</text>
+        <rect class="node" x="620" y="114" width="300" height="68" rx="14"/><text x="770" y="142" text-anchor="middle">Réplica síncrona · zona 2</text><text class="s" x="770" y="163" text-anchor="middle">promovida: RPO = 0</text>
+        <path class="flow" d="M920 42 C970 60 970 130 920 148"/><text class="s" x="975" y="100">replicación síncrona</text>
+        <text x="1170" y="70" style="font-weight:800">1 · Detectar ≤ 10 s</text><text x="1170" y="100" style="font-weight:800">2 · Recuperar ≤ 60 s</text><text x="1170" y="130" style="font-weight:800">3 · Reintentar sin duplicar</text>
+      </svg>
+    </div>
+    <div class="measure" style="margin-top:12px">
+      <div class="card accent"><div class="num g">99,95%</div><div class="lbl">disponibilidad mensual</div></div>
+      <div class="card accent"><div class="num g">≤ <span data-count="10">10</span> s</div><div class="lbl">detección</div></div>
+      <div class="card accent"><div class="num g">≤ <span data-count="60">60</span> s</div><div class="lbl">RTO</div></div>
+      <div class="card accent"><div class="num g">0</div><div class="lbl">RPO y cobros duplicados</div></div>
+      <div class="card accent"><div class="num g">≤ 0,5%</div><div class="lbl">solicitudes fallidas en el failover</div></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="six">
+      <div class="card in"><small>Fuente</small><p>Externa: usuarios móviles autenticados de Curazao.</p></div>
+      <div class="card in" style="--d:1"><small>Estímulo</small><p>Ráfaga periódica de ~150 transferencias, pagos QR y recargas en 5 min.</p></div>
+      <div class="card in" style="--d:2"><small>Artefacto</small><p>API Gateway → Transacciones → ledger.</p></div>
+      <div class="card in" style="--d:3"><small>Ambiente</small><p>Carga pico, con el batch de recurrentes sobre la misma BD.</p></div>
+      <div class="card in" style="--d:4;grid-column:span 2"><small>Respuesta</small><p>Autoriza o rechaza cada pago y le da prioridad frente a notificaciones, reportes y recurrentes.</p></div>
+    </div>
+    <div class="grid c2" style="margin-top:12px">
+      <div class="card in" style="--d:5"><h3>Prioridad: primero el dinero en línea</h3>
+        <p class="lbl">Pagos y recargas</p><div class="stream" data-n="14" data-s="2.2" data-c="#2a78d6"></div>
+        <p class="lbl" style="margin-top:8px">Trabajo diferible: ritmo limitado</p><div class="stream" data-n="5" data-s="7" data-c="#4a3aa7"></div></div>
+      <div class="card in" style="--d:6"><h3>Latencia máxima admitida</h3>
+        <div class="hbar" title="95% de las transferencias y recargas en 1,5 s o menos"><span>p95</span><div class="t"><div class="f" style="--w:50%"></div></div><span class="v">≤ 1,5 s</span></div>
+        <div class="hbar" title="99% de las transferencias y recargas en 3 s o menos"><span>p99</span><div class="t"><div class="f" style="--w:100%"></div></div><span class="v">≤ 3 s</span></div>
+        <p class="lbl">El problema es la <b>contención</b>, no el volumen: 150 solicitudes en 5 min son 30 RPM.</p></div>
+    </div>
+    <div class="measure" style="margin-top:12px">
+      <div class="card accent"><div class="num g" data-count="150">150</div><div class="lbl">solicitudes en 5 min</div></div>
+      <div class="card accent"><div class="num g"><span data-count="100">100</span>%</div><div class="lbl">atendidas</div></div>
+      <div class="card accent"><div class="num g">0</div><div class="lbl">fallidas, perdidas o caídas</div></div>
+      <div class="card accent"><div class="num g">≤ <span data-count="15">15</span> min</div><div class="lbl">termina lo diferido</div></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="six">
+      <div class="card in"><small>Fuente</small><p>Atacante externo con credenciales robadas (phishing o SIM swap) y automatización.</p></div>
+      <div class="card in" style="--d:1"><small>Estímulo</small><p>Intentos de acceso y de transferir todo el saldo: hasta 1.000 RPM desde 10 IP.</p></div>
+      <div class="card in" style="--d:2"><small>Artefacto</small><p>API Gateway, Identidad y Transacciones.</p></div>
+      <div class="card in" style="--d:3"><small>Ambiente</small><p>En línea y operativo, de 00:00 a 05:00.</p></div>
+      <div class="card in" style="--d:4;grid-column:span 2"><small>Respuesta</small><p>Detecta, exige un segundo factor que no es SMS, retiene, restringe, notifica y registra.</p></div>
+    </div>
+    <div class="card in" style="--d:5;margin-top:12px"><h3>Ley de Little: L = λ × W (solicitudes simultáneas)</h3>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:34px">
+        <div><p><b>Pico legítimo</b> · 0,5 sol/s × 1,5 s</p><div class="num g">≈ 0,75</div><div class="dots" data-n="1"></div></div>
+        <div><p><b>Ataque admitido</b> · 16,7 sol/s × 2 s</p><div class="num g">≈ <span data-count="33">33</span></div><div class="dots" data-n="33"></div></div>
+      </div>
+      <p class="lbl" style="margin-top:10px">~44 veces más concurrencia: la evaluación de riesgo debe sostener al menos 35 evaluaciones simultáneas.</p></div>
+    <div class="measure" style="margin-top:12px">
+      <div class="card accent"><div class="num g">&lt; <span data-count="2">2</span> s</div><div class="lbl">detección</div></div>
+      <div class="card accent"><div class="num g"><span data-count="100">100</span> RPM</div><div class="lbl">máximo por IP</div></div>
+      <div class="card accent"><div class="num g" data-count="5">5</div><div class="lbl">intentos fallidos por cuenta/min</div></div>
+      <div class="card accent"><div class="num g">0</div><div class="lbl">fondos sin verificación</div></div>
+      <div class="card accent"><div class="num g">&lt; 30 s</div><div class="lbl">notificación al titular</div></div>
+    </div>
+    <p class="lbl" style="margin-top:8px">Además: 100% de dispositivos nuevos con verificación, 100% de intentos registrados y pagos legítimos con p95 ≤ 1,5 s durante el ataque.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-min="1" data-who="d" data-title="Drivers, restricciones y preocupaciones">
+  <div class="kicker">Drivers de arquitectura</div>
+  <h2>Cinco drivers, con <span class="g">medida verificable</span></h2>
+  <div id="drv" class="grid c5"></div>
+  <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:18px">
+    <div class="card in" style="--d:6"><h3>Restricciones</h3>
+      <table class="mini">
+      <tr><td><span class="tag">R1</span></td><td>Migración a Microsoft Azure</td><td><span class="tag">R4</span></td><td>Migración del legacy con cutover controlado</td></tr>
+      <tr><td><span class="tag">R1a</span></td><td>Región aceptada por el regulador</td><td><span class="tag">R5</span></td><td>Idiomas sin cambiar código; moneda por tenant</td></tr>
+      <tr><td><span class="tag">R2</span></td><td>.NET 10, SQL Server, React Router 8</td><td><span class="tag">R6</span></td><td>Conectividad variable (hipótesis a medir)</td></tr>
+      <tr><td><span class="tag">R3</span></td><td>CyberSource, Shufti y Twilio</td><td><span class="tag">R7</span></td><td>SLA de 99,95% mensual</td></tr></table></div>
+    <div class="card in" style="--d:7"><h3>Preocupaciones arquitectónicas</h3>
+      <ul><li><b>Medir:</b> hoy ninguna medida se puede verificar.</li><li><b>Complejidad proporcional:</b> ~900 usuarios, cero sobrediseño.</li><li><b>Capacidad del equipo</b> para outbox, idempotencia y mensajería.</li><li><b>Costo de Azure</b> con una base de usuarios en descenso.</li></ul></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-min="2" data-who="a" data-title="Estilo arquitectónico (ADR-001)">
+  <div class="kicker">Diseño · ADR-001</div>
+  <h2>Nueve estilos, cinco criterios: <span class="g">basada en servicios</span></h2>
+  <div class="tabs"><button>Comparación de estilos</button><button>Cuantos y decisión</button></div>
+  <div class="step">
+    <div class="grid c5" style="gap:10px;margin-bottom:12px">
+      <div class="card in" style="padding:9px 13px"><b>C1 · Tolerancia a fallos</b><div class="lbl">mínimo 3 de 5</div></div>
+      <div class="card in" style="padding:9px 13px;--d:1"><b>C2 · Respuesta</b><div class="lbl">sin serializar los pagos</div></div>
+      <div class="card in" style="padding:9px 13px;--d:2"><b>C3 · Transacción local</b><div class="lbl">pago ACID, sin sagas</div></div>
+      <div class="card in" style="padding:9px 13px;--d:3"><b>C4 · Desplegar y evolucionar</b><div class="lbl">por partes</div></div>
+      <div class="card in" style="padding:9px 13px;--d:4"><b>C5 · Costo</b><div class="lbl">máximo moderado ($$)</div></div>
+    </div>
+    <div class="card in" style="--d:5;padding:10px 16px"><table class="styles" id="sty"></table></div>
+    <p class="lbl" style="margin-top:9px">Escala de 1 a 5. La escalabilidad extrema no es criterio: el pico de E2 es de ~150 solicitudes en 5 min.</p>
+  </div>
+  <div class="step">
+    <div class="card in"><h3>Cuantos de arquitectura: las partes necesitan cosas distintas</h3>
+      <div class="grid c4">
+        <div class="card accent"><b>Transacciones</b><p class="lbl">API, Worker y BD del Ledger</p><span class="tag">disponibilidad · desempeño</span></div>
+        <div class="card accent"><b>Identidad</b><p class="lbl">Servicio y su base</p><span class="tag v">seguridad</span></div>
+        <div class="card accent"><b>Clientes y Tenants</b><p class="lbl">Servicio y su base</p><span class="tag v">configurabilidad</span></div>
+        <div class="card accent"><b>Notificaciones</b><p class="lbl">Servicio y su base</p><span class="tag q">tolera retraso, falla aislada</span></div>
+      </div></div>
+    <div class="grid c3" style="margin-top:18px">
+      <div class="card in" style="--d:2"><h3>Decisión</h3><p>Cuatro servicios de dominio, <b>una base por dominio</b>, API Gateway y un broker de mensajes para integrar y notificar. El pago se mantiene como <b>transacción local</b>.</p></div>
+      <div class="card in" style="--d:3"><h3>Por qué no las alternativas</h3><ul><li><b>Monolíticos:</b> una falla tumba todo.</li><li><b>Microservicios:</b> sagas y el mayor costo.</li><li><b>SOA:</b> caro y acopla despliegues.</li><li><b>Eventos como estilo único:</b> saldo con consistencia eventual.</li><li><b>Espacio y tuberías:</b> no encajan con el problema.</li></ul></div>
+      <div class="card in" style="--d:4"><h3>Lo que aceptamos</h3><ul><li>Los servicios gruesos escalan en bloque.</li><li>Se necesitan contratos y pruebas de contrato.</li><li>Transacciones puede crecer como un nuevo monolito.</li><li>Más piezas que un monolito.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-min="2" data-who="a" data-title="C4 nivel 1 y 2">
+  <div class="kicker">Diseño · modelo C4</div>
+  <h2>Del contexto a <span class="g">los contenedores</span></h2>
+  <div class="tabs"><button>Nivel 1 · Contexto</button><button>Nivel 2 · Contenedores</button></div>
+  <div class="step"><div class="split">
+    <div class="dia" data-img="01-contexto"><img alt="Diagrama C4 de contexto"><span>Clic para ampliar</span></div>
+    <div class="col">
+      <div class="card accent in"><h3>Usan WallPay</h3><p>Personas, negocios y comercios, agentes y operadores de back-office.</p></div>
+      <div class="card accent in" style="--d:1"><h3>WallPay depende de</h3><ul><li><b>CyberSource:</b> pagos con tarjeta</li><li><b>Shufti:</b> KYC</li><li><b>Twilio:</b> SMS y OTP</li><li><b>Email y push:</b> notificaciones</li></ul></div>
+      <div class="card in" style="--d:2"><h3>Alcance</h3><p>Una isla hoy (Curazao). El diseño no debe cambiar para sumar más.</p></div>
+    </div></div></div>
+  <div class="step">
+    <div class="dia" data-img="02-contenedores" style="flex:0 0 442px"><img alt="Diagrama C4 de contenedores"><span>Clic para ampliar</span></div>
+    <div class="grid c4" style="margin-top:12px;gap:10px" id="cont"></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-min="2" data-who="a" data-title="C4 nivel 3">
+  <div class="kicker">Diseño · modelo C4, nivel 3</div>
+  <h2>El corazón del dinero: <span class="g">servicio de Transacciones</span></h2>
+  <div style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 640px;gap:20px">
+    <div class="dia" data-img="03-componentes-transacciones"><img alt="Componentes del servicio de Transacciones"><span>Clic para ampliar</span></div>
+    <div class="col">
+      <div class="card in" style="padding:10px 16px"><table class="mini">
+        <tr><td><b>Payments API</b></td><td>P2P, QR, recargas, retiros, alcancías</td></tr>
+        <tr><td><b>Idempotency Filter</b></td><td>Repetir no vuelve a cobrar</td></tr>
+        <tr><td><b>Risk &amp; Limits Evaluator</b></td><td>Decide el step-up con datos locales</td></tr>
+        <tr><td><b>Fee Engine</b></td><td>Tarifas por tipo y tenant, con topes</td></tr>
+        <tr><td><b>Tenant Config Cache</b></td><td>Sin llamar a Clientes en el pago</td></tr>
+        <tr><td><b>Ledger Module</b></td><td>Doble entrada append-only y outbox</td></tr>
+        <tr><td><b>CyberSource Adapter</b></td><td>Timeouts, retry y circuit breaker</td></tr>
+        <tr><td><b>Webhook Inbox Handler</b></td><td>Deduplica y aplica una sola vez</td></tr></table></div>
+      <h3 style="margin:0">Los demás componentes (clic para ver)</h3>
+      <div class="thumbs">
+        <div class="card" data-img="04-componentes-worker"><b>Worker</b><span>Recurrentes con líder por lease, outbox y reportes.</span></div>
+        <div class="card" data-img="05-componentes-identidad"><b>Identidad</b><span>Tokens, dispositivos, step-up y auditoría.</span></div>
+        <div class="card" data-img="06-componentes-clientes"><b>Clientes y Tenants</b><span>Onboarding, KYC y configuración por tenant.</span></div>
+        <div class="card" data-img="07-componentes-notificaciones"><b>Notificaciones</b><span>Eventos, plantillas, preferencias y canales.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-min="1" data-who="a" data-title="Trazabilidad">
+  <div class="kicker">Diseño · trazabilidad</div>
+  <h2>Del driver a la táctica y <span class="g">al elemento que la cumple</span></h2>
+  <div id="trc"></div>
+  <p class="lbl">D4 se cumple con el módulo de configuración por tenant, su caché por evento y seguridad a nivel de fila; D5, con OpenTelemetry en todos los contenedores.</p>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-min="3" data-who="a" data-title="Decisiones (ADR)">
+  <div class="kicker">Decisiones de arquitectura</div>
+  <h2>Nueve ADR; tres que <span class="g">definen el resultado</span></h2>
+  <div class="tabs"><button>Registro</button><button>ADR-002 · Ledger</button><button>ADR-003 · Mensajería</button><button>ADR-006 · Step-up</button></div>
+  <div class="step"><div id="adrs" class="grid c3"></div><p class="lbl" style="margin-top:14px">Todos están en estado <b>Propuesto</b>: la aprobación es del equipo y del comité.</p></div>
+  <div class="step" data-adr="0"></div><div class="step" data-adr="1"></div><div class="step" data-adr="2"></div>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-min="2" data-who="d" data-title="Análisis de riesgos">
+  <div class="kicker">Análisis de riesgos</div>
+  <h2>15 riesgos: <span class="g">6 altos y 9 medios</span>, todos con mitigación</h2>
+  <div class="tabs"><button>Matriz 3 × 3</button><button>Dónde se concentran</button><button>Mitigaciones</button></div>
+  <div class="step"><div style="display:grid;grid-template-columns:830px 1fr;gap:22px">
+    <div class="card in"><h3>Probabilidad × impacto</h3><div class="heat" id="heat"></div></div>
+    <div class="col">
+      <div class="card accent" id="rkd" style="min-height:236px"></div>
+      <div class="card in" style="--d:2"><h3>Cuatro temas de riesgo</h3><ul><li><b>Sin medición no hay garantía:</b> <span class="nw">R-08</span>, <span class="nw">R-04</span></li><li><b>Dinero y migración:</b> R-07, R-09</li><li><b>Regulación y datos:</b> R-10, R-12</li><li><b>Recuperación ante desastre:</b> <span class="nw">R-01</span></li></ul></div>
+    </div></div></div>
+  <div class="step"><div class="grid c2">
+    <div class="card in"><h3>Puntaje total por componente (59)</h3><div id="bc"></div></div>
+    <div class="card in" style="--d:1"><h3>Puntaje total por criterio (59)</h3><div id="bq"></div></div></div>
+    <div class="card accent in" style="--d:3;margin-top:18px"><h3>Filtrando solo los altos: 36 puntos</h3><p>18 son transversales (medición, migración y región del regulador). Identidad, Clientes y Tenants, y Transacciones y Ledger suman 6 cada uno. Gateway y Notificaciones no tienen riesgos registrados y deben revisarse.</p></div>
+  </div>
+  <div class="step"><div class="card" style="padding:8px 14px"><table class="mit" id="mit"></table></div></div>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-min="1" data-who="d" data-title="Cierre">
+  <div class="kicker">Evaluación y cierre</div>
+  <h2>Qué se cumple, qué cuesta y <span class="g">qué queda abierto</span></h2>
+  <div class="tabs"><button>Cierre</button><button>Trade-offs y sensibilidad</button></div>
+  <div class="step">
+    <div class="grid c3">
+      <div class="card accent in"><h3>Cubierto por el diseño</h3><ul><li>E1 ante falla de nodo o de zona</li><li>E2 al eliminar la contención</li><li>E3 con límites, detección y step-up</li><li>Configurabilidad y observabilidad</li></ul></div>
+      <div class="card accent in" style="--d:1"><h3>Abierto</h3><ul><li>Recuperación ante la caída de una región</li><li>Región aceptada por el regulador</li><li>Nivel del bus de mensajes</li><li>Migración de saldos y capacidad del equipo</li></ul></div>
+      <div class="card accent in" style="--d:2"><h3>Próximos pasos</h3><ul><li>Instrumentar y tomar la línea base</li><li>Failover forzado para verificar E1</li><li>Prueba de carga para verificar E2</li><li>Lluvia de riesgos sobre los diagramas C4</li></ul></div>
+    </div>
+    <div class="card in" style="--d:4;margin-top:34px;text-align:center;padding:38px"><div style="font-size:38px;font-weight:800;letter-spacing:-.02em">De <span class="g">60–90 horas</span> de caída al mes a un máximo de <span class="g nw">21,6 minutos</span></div><p class="sub" style="margin-top:12px">Gracias. ¿Preguntas del comité?</p></div>
+  </div>
+  <div class="step">
+    <div class="card in"><table><tr><th>Decisión</th><th>Mejora</th><th>Empeora</th></tr>
+      <tr><td><b>Business Critical zona redundante</b> (ADR-002)</td><td>Disponibilidad y RPO = 0</td><td>Costo</td></tr>
+      <tr><td><b>Bus y outbox</b> (ADR-003)</td><td>Disponibilidad y desempeño del pago</td><td>Consistencia inmediata y complejidad operativa</td></tr>
+      <tr><td><b>Step-up</b> (ADR-006)</td><td>Seguridad</td><td>Experiencia del usuario</td></tr>
+      <tr><td><b>Base compartida con RLS</b> (ADR-007)</td><td>Costo y velocidad de alta</td><td>Aislamiento fuerte entre tenants</td></tr>
+      <tr><td><b>Servicios gruesos</b> (ADR-001)</td><td>Simplicidad y costo</td><td>Escalado independiente</td></tr></table></div>
+    <div class="grid c2" style="margin-top:18px">
+      <div class="card in" style="--d:2"><h3>Puntos de sensibilidad</h3><ul><li>Réplicas y zonas → disponibilidad y costo</li><li>Tamaño de lotes del Worker → latencia de pagos</li><li>Reglas de riesgo y límites → fricción y fraude</li><li>Token de 15 min → seguridad y fricción</li><li>SLA de 99,95% → redundancia y costo</li></ul></div>
+      <div class="card in" style="--d:3"><h3>No-riesgos, con su supuesto</h3><ul><li>Transacción local en el ledger: el pago no cruza servicios.</li><li>Notificaciones fuera de la transacción: un retraso de segundos es aceptable.</li><li>Validación local de tokens: las llaves se rotan y distribuyen bien.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<div id="bar"><span id="who"></span><span id="pg"></span><div id="track"><div id="fill"></div></div><span id="clock" title="Clic o T: iniciar y pausar · R: reiniciar">00:00 / 20:00</span></div>
+<div id="notes"></div>
+<div id="over"></div>
+</div>
+<div id="zoom"><img alt="Diagrama ampliado"><div>Rueda: acercar · arrastrar: mover · doble clic o Esc: cerrar</div></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const add=(id,html)=>{$(id).innerHTML=html};
+
+/* ---------- datos ---------- */
+add('#rfs',["Identidad y seguridad","Onboarding y KYC","Billetera y ledger","Recarga de saldo","Retiros","Pagos P2P, QR y programados","Contactos y grupos","Alcancías de ahorro","Notificaciones","Back-office","Reportes y conciliación","Configuración y multi-tenant","Integraciones","Futuro: negocios y checkout","Migración de datos"]
+ .map((t,i)=>`<div class="card in" style="--d:${5+i*.45};padding:13px 14px;display:flex;gap:10px;align-items:center;min-height:74px"><span class="tag">RF${i+1}</span><span style="font-size:15px">${t}</span></div>`).join(''));
+
+add('#obs',[["OB1","Recuperar la confianza eliminando las caídas recurrentes","~6 caídas al día de 20–30 min","Disponibilidad"],
+["OB2","Atender los picos de quincena y festividades sin perder transacciones","Son los momentos de mayor ingreso por tarifas","Desempeño"],
+["OB3","Expandirse a nuevas islas o marcas blancas sin cambiar código","Hoy solo Curazao","Configurabilidad"],
+["OB4","Mantener las licencias: KYC/AML y PCI DSS","Dominio regulado","Seguridad"],
+["OB5","Cero dobles cobros y cero saldos descuadrados","Reclamos y conciliación","Requisito del ledger (RF3)"]]
+ .map((o,i)=>`<div class="card in" style="--d:${i*1.5};display:grid;grid-template-columns:100px 1fr 380px 290px;align-items:center;gap:18px;padding:23px 26px"><div class="num g" style="font-size:34px">${o[0]}</div><div style="font-size:21px;font-weight:700;line-height:1.3">${o[1]}</div><div class="lbl">${o[2]}</div><div style="text-align:right"><span class="tag ${i>3?'q':'v'}" style="font-size:15px;padding:7px 15px">→ ${o[3]}</span></div></div>`).join(''));
+
+add('#drv',[["D1","Disponibilidad","OB1 · E1",["SLA ≥ 99,95%","Detección ≤ 10 s","RTO ≤ 60 s, RPO = 0"]],
+["D2","Desempeño","OB2 · E2",["p95 ≤ 1,5 s","p99 ≤ 3 s","Diferido ≤ 15 min"]],
+["D3","Seguridad","OB4 · E3",["Detección < 2 s","≤ 100 RPM por IP","0 fondos sin verificar"]],
+["D4","Configurabilidad","OB3",["0 cambios de código","Isla en ≤ 1 día laboral","Propagación ≤ 60 s"]],
+["D5","Observabilidad","OB1, OB2",["100% con id de correlación","Alerta ≤ 1 min","Línea base antes del cutover"]]]
+ .map((d,i)=>`<div class="card accent in" style="--d:${i}"><div class="num g">${d[0]}</div><h3 style="margin:2px 0">${d[1]}</h3><span class="tag">${d[2]}</span><ul style="margin-top:8px">${d[3].map(x=>`<li style="font-size:14.5px">${x}</li>`).join('')}</ul></div>`).join(''));
+
+const meter=n=>`<span class="meter" title="${n} de 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'f':''}"></i>`).join('')}</span> <small>${n}</small>`;
+add('#sty','<tr><th>Estilo</th><th>Costo</th><th>Simplicidad</th><th>Tolerancia a fallos</th><th>Respuesta</th><th>Desplegabilidad</th><th>Evolutividad</th><th>Veredicto</th></tr>'+
+[["Capas","$",5,1,3,1,1,"C1 y C4"],["Monolito modular","$",5,1,3,2,2,"C1"],["Microkernel","$",4,1,3,3,3,"C1"],["Tuberías y filtros","$",4,1,3,2,3,"flujo interactivo"],["Basada en servicios","$$",3,3,3,4,4,""],["SOA","$$$$",1,3,2,1,1,"C5"],["Microservicios","$$$$$",1,5,2,5,5,"C3 y C5"],["Basada en eventos","$$$",2,5,5,3,5,"C3 y C5"],["Basada en espacio","$$$$$",1,3,5,3,3,"C5"]]
+ .map(r=>`<tr class="${r[7]?'':'win'}"><td>${r[0]}</td><td>${r[1]}</td>${r.slice(2,7).map(n=>`<td>${meter(n)}</td>`).join('')}<td>${r[7]?`<span class="no">✗ ${r[7]}</span>`:'<span class="ok">✓ C1 a C5</span>'}</td></tr>`).join(''));
+
+add('#cont',[["API Gateway","Entrada única, límites y validación de token"],["Identidad + BD","Autenticación, dispositivos y step-up"],["Clientes y Tenants + BD","Onboarding, KYC y configuración"],["Transacciones + Ledger","Ruta crítica de pagos"],["Worker","Recurrentes, conciliación y outbox"],["Notificaciones + BD","Fuera de la transacción"],["Bus de mensajes","Outbox e inbox"],["App móvil y Portal","Usuarios y back-office"]]
+ .map((c,i)=>`<div class="card in" style="--d:${i*.5};padding:10px 14px"><b style="font-size:15px">${c[0]}</b><div class="lbl" style="font-size:13.5px">${c[1]}</div></div>`).join(''));
+
+add('#trc',[["D1 · Disponibilidad","Heartbeat, Monitor, Redundant Spare, Retry, Removal from Service, Transactions, Graceful Degradation","BD del Ledger zona redundante, ≥ 2 réplicas, Circuit Breaker, Idempotency Filter y Outbox","002 · 003<br>004 · 008"],
+["D2 · Desempeño","Manage Work Requests, Limit Event Response, Prioritize Events, copias de cómputo y de datos, Schedule Resources, Bound Queue Sizes","Worker separado, bus, réplica legible, caché de configuración y rate limiting","003 · 005"],
+["D3 · Seguridad","Detect Intrusion, Detect Service Denial, Identify y Authenticate Actors, Limit Access, Restrict Login, Revoke Access, Inform Actors, Audit, Nonrepudiation","Gateway con límites, Account Protection, Step-up, Device Registry y auditoría append-only","006"]]
+ .map((t,i)=>`<div class="trace"><div class="card accent in" style="--d:${i*3}"><b style="font-size:19px">${t[0]}</b></div><div class="arrow" style="--d:${i*2+1}"></div><div class="card in" style="--d:${i*3+1.5};min-height:136px"><span class="lbl">Tácticas</span><p>${t[1]}</p></div><div class="arrow" style="--d:${i*2+2}"></div><div class="card in" style="--d:${i*3+3};min-height:136px"><span class="lbl">Elementos</span><p>${t[2]}</p></div><div class="card in" style="--d:${i*3+4};text-align:center;min-height:136px"><span class="lbl">ADR</span><b>${t[3]}</b></div></div>`).join(''));
+
+add('#adrs',[["001","Basada en servicios con broker de mensajes","Todos"],["002","Azure SQL Business Critical zona redundante","D1"],["003","Service Bus con outbox e inbox","D1, D2"],["004","Idempotencia y ledger de doble entrada","D1"],["005","Trabajo diferido en un Worker","D2"],["006","Step-up, límites y tokens cortos","D3"],["007","Multi-tenancy compartida con RLS","D4"],["008","Container Apps con ≥ 2 réplicas","D1"],["009","OpenTelemetry y Azure Monitor","D5"]]
+ .map((a,i)=>`<div class="card ${[1,2,5].includes(i)?'accent':''} in" style="--d:${i*.7};min-height:136px;${[1,2,5].includes(i)?'border-color:#2a78d6':''}"><div style="display:flex;justify-content:space-between"><span class="tag">ADR-${a[0]}</span><span class="tag q">${a[2]}</span></div><h3 style="margin-top:14px;font-size:20px">${a[1]}</h3></div>`).join(''));
+
+const ADR=[{c:"E1 exige detectar en ≤ 10 s, recuperar en ≤ 60 s y RPO = 0 con SLA de 99,95%. Hoy la base no tiene réplica.",
+ alt:["SQL Server en máquinas virtuales: la empresa opera el failover","General Purpose: sin réplica síncrona legible","Cosmos DB: sin escenario ni modelo relacional ACID"],
+ d:"Azure SQL Business Critical con zona redundante, más réplica asíncrona en otra región para DR.",
+ mas:["Failover automático sin código propio","Reportes en la réplica sin competir con pagos"],men:["Costo más alto","RPO mayor que cero entre regiones"],v:"Failover forzado en preproducción y luego trimestral."},
+{c:"Los servicios se sincronizan por HTTP y las notificaciones van dentro de la transacción: una falla arrastra a todos.",
+ alt:["HTTP síncrono con reintentos: fallas en cascada","Kafka o RabbitMQ autoadministrados: operación excesiva"],
+ d:"Azure Service Bus gestionado, con Transactional Outbox en el productor e Inbox idempotente en el consumidor.",
+ mas:["La caída de notificaciones no afecta el pago","Entrega al menos una vez, sin pérdidas"],men:["Consistencia eventual (meta ≤ 60 s)","Más piezas que operar; consumidores idempotentes"],v:"Contrato por evento; un mensaje entregado dos veces produce un solo efecto."},
+{c:"Credenciales robadas, hasta 1.000 RPM desde 10 IP. Hoy los tokens duran 24 h y el SMS no protege ante SIM swap.",
+ alt:["OTP por SMS: vulnerable a SIM swap","Token de 24 h sin refuerzo: ventana amplia"],
+ d:"Step-up con segundo factor ligado al dispositivo, JWT de 15 min, 100 RPM por IP y restricción tras 5 intentos por cuenta. Transacciones valida sin llamar a Identidad.",
+ mas:["Sin el dispositivo no se mueven fondos","Menor ventana de exposición"],men:["Más fricción y posibles falsos positivos","Recuperar una cuenta es más complejo"],v:"Una transferencia desde un dispositivo no vinculado sin token siempre se rechaza."}];
+const li=a=>`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+$$('[data-adr]').forEach(e=>{const a=ADR[e.dataset.adr];e.innerHTML=`<div class="grid c2"><div class="card in"><h3>Contexto</h3><p style="font-size:18px">${a.c}</p></div><div class="card in" style="--d:1"><h3>Alternativas descartadas</h3>${li(a.alt)}</div></div>
+<div class="card accent in" style="--d:2;margin-top:18px"><h3>Decisión</h3><p style="font-size:22px;line-height:1.4">${a.d}</p></div>
+<div class="grid c3" style="margin-top:18px"><div class="card in" style="--d:3"><h3 class="ok">+ Ganamos</h3>${li(a.mas)}</div><div class="card in" style="--d:4"><h3 class="no">− Pagamos</h3>${li(a.men)}</div><div class="card in" style="--d:5"><h3>Cómo se verifica</h3><p>${a.v}</p></div></div>`});
+
+const R=[["R-01",1,3,"Caída de una región: RPO > 0 y sin RTO definido","Failover group regional, RTO/RPO documentado y runbook",2],
+["R-02",2,2,"El bus no es zona redundante o se cae","Nivel con zona redundante; el outbox retiene y reintenta",2],
+["R-03",2,2,"Identidad no disponible","≥ 2 réplicas; los pagos siguen con el JWT vigente",2],
+["R-04",2,2,"Persiste la contención entre Worker y API","Lotes de baja prioridad, réplica legible y medir",2],
+["R-05",2,2,"Reglas de riesgo mal calibradas","Modo sombra y calibración con datos",2],
+["R-06",2,3,"Dispositivo robado y desbloqueado","Biometría, revocación remota y aviso de cada alta",3],
+["R-07",2,3,"Pago sin estado definitivo tras reintento o webhook fuera de orden","Máquina de estados y conciliación",3],
+["R-08",3,2,"SLA y escenarios sin línea base","OpenTelemetry y línea base antes del cutover",2],
+["R-09",2,3,"La migración del legacy descuadra saldos","Ensayos, conciliación por cuenta y cutover por etapas",3],
+["R-10",2,3,"Fuga de datos entre tenants","RLS, prueba de aislamiento y revisión de accesos",3],
+["R-11",2,2,"CyberSource, Shufti o Twilio caídos o lentos","Circuit Breaker, Retry, timeouts y degradación",2],
+["R-12",2,3,"El regulador no acepta la región elegida","Evitar: confirmarla antes de construir",3],
+["R-13",1,3,"Abuso de permisos en back-office","RBAC, doble aprobación y auditoría inmutable",2],
+["R-14",2,2,"El equipo no domina los patrones","Spikes, programación en pareja y capacitación",2],
+["R-15",2,2,"Costo de Azure excesivo","Modelo de costos y nivel mínimo que cumple",2]];
+const level=v=>v>=6?['Alto','hi','var(--crit)']:v>=3?['Medio','md','var(--warn)']:['Bajo','lo','var(--good)'];
+let h='';[3,2,1].forEach(i=>{h+=`<div class="ax">Impacto<br>${['bajo','medio','alto'][i-1]} (${i})</div>`;[1,2,3].forEach(p=>{const [n,c]=level(p*i);h+=`<div class="cell ${c}"><u><span>${n}</span><span>${p*i}</span></u>${R.filter(r=>r[1]===p&&r[2]===i).map(r=>`<button class="rk" data-r="${r[0]}">${r[0]}</button>`).join('')}</div>`})});
+h+='<div></div>'+['baja (1)','media (2)','alta (3)'].map(x=>`<div class="ax">Probabilidad ${x}</div>`).join('');add('#heat',h);
+function risk(id){const r=R.find(x=>x[0]===id),v=r[1]*r[2],[n,,col]=level(v);$$('.rk').forEach(b=>b.classList.toggle('on',b.dataset.r===id));
+ add('#rkd',`<div style="display:flex;justify-content:space-between;align-items:center"><div class="num g" style="font-size:40px">${r[0]}</div><span class="lvl"><i style="background:${col}"></i>${n} · ${v} → residual ${r[5]}</span></div><h3 style="margin-top:8px">${r[3]}</h3><p class="lbl">Mitigación</p><p>${r[4]}</p><p class="lbl" style="margin-top:8px">Clic en otro riesgo de la matriz para verlo.</p>`)}
+$$('.rk').forEach(b=>b.onclick=()=>risk(b.dataset.r));risk('R-09');
+add('#mit','<tr><th>ID</th><th>Riesgo</th><th>Mitigación</th><th>Nivel</th><th>Residual</th></tr>'+[...R].sort((a,b)=>b[1]*b[2]-a[1]*a[2]).map(r=>{const v=r[1]*r[2],[n,,col]=level(v);return `<tr><td><b>${r[0]}</b></td><td>${r[3]}</td><td>${r[4]}</td><td class="lvl"><i style="background:${col}"></i>${n} ${v}</td><td>${r[5]}</td></tr>`}).join(''));
+const bars=(id,d)=>add(id,d.map(x=>`<div class="hbar" title="${x[0]}: ${x[1]} puntos de 59" style="margin:9px 0"><span style="font-size:14.5px">${x[0]}</span><div class="t"><div class="f" style="--w:${x[1]/19*100}%${x[1]?'':';visibility:hidden'}"></div></div><span class="v">${x[1]}</span></div>`).join(''));
+bars('#bc',[["Transversal",18],["Transacciones y Ledger",14],["Identidad",10],["Clientes y Tenants",9],["Bus",4],["Integraciones",4],["Gateway",0],["Notificaciones",0]]);
+bars('#bq',[["Seguridad",19],["Disponibilidad",18],["Configurabilidad",6],["Observabilidad",6],["Factibilidad",6],["Desempeño",4]]);
+
+$$('.dots').forEach(d=>d.innerHTML=Array.from({length:+d.dataset.n},(_,i)=>`<i style="--i:${i}${+d.dataset.n===1?';width:12px':''}"></i>`).join(''));
+$$('.stream').forEach(s=>{const n=+s.dataset.n,t=+s.dataset.s;s.innerHTML=Array.from({length:n},(_,i)=>`<i style="top:${10+(i*17)%34}px;background:${s.dataset.c};animation-duration:${t}s;animation-delay:-${(i*t/n).toFixed(2)}s"></i>`).join('')});
+const SRC=n=>`../../diagramas/png/${n}.png`;
+$$('.dia').forEach(d=>$('img',d).src=SRC(d.dataset.img));
+
+/* ---------- notas del presentador ---------- */
+const N=[
+["Saludar y presentarse: Daniel Cotes y Andrés Gómez.","WallPay es una billetera digital y de pagos móviles de Leeward Fintech Group; los nombres de la empresa y del producto están enmascarados.","Recorrer la agenda y anunciar quién presenta cada bloque. Pedir las preguntas al final."],
+["Explicar el negocio: lanzada hace un año, hoy solo en Curazao, con plan de expansión a otras islas.","Arquitectura actual: un monolito distribuido on-premise. El Product Owner reporta unas 6 caídas al día de 20 a 30 minutos.","Eso son 60 a 90 horas al mes. El objetivo, 99,95%, admite 21,6 minutos.","Aclarar que son estimaciones: no hay instrumentación. Ese es un problema en sí mismo.","Cerrar con el efecto en el negocio: dobles cobros, expansión bloqueada y usuarios que se van. Hay una reescritura en curso en .NET 10 hacia Azure."],
+["Recorrer los usuarios: personas, comercios, agentes (recargan efectivo y cobran comisión) y operadores.","Los tenants son instituciones o marcas blancas por isla; el regulador es el banco central de Curazao.","No leer los 15 módulos: destacar ledger (RF3), recargas (RF4), pagos (RF6), KYC (RF2), multi-tenant (RF12) e integraciones (RF13), que son la funcionalidad primaria.","22 épicas y unas 210 historias. Ocho tipos de transacción con tarifa configurable."],
+["OB1 y OB2 hablan de confianza: poder pagar cuando se necesita, sobre todo en quincena.","OB3 es crecimiento: una isla nueva no puede costar código.","OB4 es la licencia. OB5, el dinero: se trata como requisito del ledger, apoyado en reintentos seguros."],
+["Paso 1: cómo se eligió el top 5 (consideración ajena al dominio, influencia en la estructura, criticidad). Justificar disponibilidad sobre consistencia con CAP y el Vasa. Escalabilidad quedó fuera del top 5.","E1: recorrer las seis partes. La animación muestra la falla y la promoción de la réplica. El SLA lo define la empresa de desarrollo.","E2: la carga es baja; el problema es que el batch y las notificaciones compiten con los pagos. Por eso se prioriza en vez de escalar.","E3: explicar la ley de Little en una frase y por qué el límite por IP no basta: hace falta también por cuenta. W son cotas, así que L está estimada por lo alto."],
+["Los tres primeros drivers tienen escenario; D4 y D5 completan el top 5 y se verifican con su medida.","Mencionar las restricciones que más pesan: Azure (R1), la región del regulador (R1a), el stack (R2) y el SLA (R7).","Preocupaciones: medir, no sobrediseñar, capacidad del equipo y costo.","Transición: Andrés muestra cómo se diseñó con ADD, en seis iteraciones: estructura general y una por driver."],
+["Presentar los cinco criterios, que salen de los drivers. Recorrer la tabla por grupos: los cuatro monolíticos caen por tolerancia a fallos o por no encajar; SOA, microservicios y espacio, por costo.","Basada en eventos tiene buenas calificaciones, pero como estilo único deja el saldo con consistencia eventual: se usa solo el broker para integrar.","Paso 2: hay más de un conjunto de características, así que un monolito no basta. Se elige una base por dominio, variante del estilo, para no tener un punto de falla común.","Decir lo que se acepta como costo. El monolito modular es el plan de contingencia."],
+["Nivel 1: quién usa el sistema y de qué proveedores depende. Ampliar con clic si hace falta.","Nivel 2: seguir un pago: app → Gateway → Transacciones → BD del Ledger. El Worker publica el outbox en el bus y Notificaciones consume.","Señalar que el pago no llama a otros servicios: la configuración del tenant está en caché local.","Despliegue en Azure Container Apps con al menos dos réplicas en zonas distintas."],
+["Volver a ubicar: estamos dentro del servicio de Transacciones del nivel 2.","Contar una transferencia: Payments API → Idempotency Filter → Risk & Limits → Fee Engine → Ledger Module, que escribe asientos y outbox en la misma transacción.","Contar un webhook duplicado: el Inbox deduplica por id de evento y aplica el efecto una sola vez.","Mencionar en una línea los otros componentes; abrir alguno solo si preguntan."],
+["Leer una fila completa como ejemplo: E1 → Redundant Spare → réplica síncrona del ledger → ADR-002.","Cada táctica responde a un escenario; lo que no tenía escenario se descartó: Redis, CQRS, Event Sourcing, Cosmos DB, Kafka y Saga."],
+["Mostrar el registro: nueve decisiones, con contexto, alternativas, decisión, consecuencias y cumplimiento.","ADR-002 (un minuto): por qué Business Critical y no General Purpose; qué pasa ante la caída de una región.","ADR-003 (un minuto): outbox en la misma transacción; entrega al menos una vez; consumidores idempotentes.","ADR-006 (un minuto): por qué no SMS; Transacciones valida el step-up token sin llamar a Identidad. Devolver la palabra a Daniel."],
+["Explicar la escala: probabilidad e impacto de 1 a 3. Solo se registran riesgos futuros; las caídas actuales son problemas.","Matriz: señalar R-08, R-09 y R-12. Clic en un riesgo para ver su mitigación.","Concentración: lo transversal y Transacciones y Ledger, como cabe en el corazón del dinero.","Mitigaciones: todos tienen acción, ADR, dueño y verificación en el documento. R-12 se evita: confirmar la región antes de construir."],
+["Resumir lo cubierto y ser honestos con lo abierto.","Cerrar con la frase de 60–90 horas a 21,6 minutos, como objetivo que hay que verificar midiendo.","La segunda pestaña (trade-offs y sensibilidad) es apoyo para las preguntas."]];
+const QA=[["¿Por qué no un monolito modular?","La caída de Notificaciones, jobs o Identidad no debe tumbar los pagos, y la empresa ya reescribe en tres servicios. Se revisa con datos."],["¿No es sobrediseño para 900 usuarios?","Cada elemento responde a un escenario; la causa del dolor es la contención."],["¿Por qué disponibilidad y réplica síncrona a la vez?","RPO = 0 es no perder dinero al recuperarse; la réplica en otra zona permite el failover sin pérdida, con algo de latencia de escritura."],["¿De dónde sale 99,95%?","Lo define la empresa de desarrollo: 21,6 min al mes; un failover de ≤ 60 s cabe."],["¿Y si Identidad cae?","Los pagos con JWT vigente siguen; no hay sesiones ni step-ups nuevos."],["¿Webhook duplicado?","El inbox deduplica y aplica el efecto en la misma transacción."],["¿Cómo agregan una isla?","Alta de datos: tarifas, límites, moneda, idiomas y plantillas, propagados por eventos."],["¿Qué es lo más débil?","Migración de saldos, región aceptada por el regulador y cifras sin medir."]];
+
+/* ---------- ajuste: agrandar el contenido hasta aprovechar el alto (proyector) ---------- */
+$$('.slide:not(.cover)').forEach(s=>{if($('.step',s)||$('.dia',s))return;const b=document.createElement('div');b.className='body';
+ [...s.children].filter(e=>!e.matches('.kicker,h2')).forEach(e=>b.appendChild(e));s.appendChild(b)});
+function grow(s){const b=$('.step.on',s)||$('.body',s);if(!b||$('.dia',b)||$('.dia',s))return;
+ b.style.flex='none';b.style.display=b.classList.contains('step')?'flex':'block';
+ const room=900-66-b.offsetTop;let z=1.28;for(;z>1;z-=.02){b.style.zoom=z;if(b.getBoundingClientRect().height/(s.getBoundingClientRect().height/900)<=room)break}
+ b.style.zoom=Math.max(1,z)}
+
+/* ---------- navegación ---------- */
+const slides=$$('.slide'),WHO={d:'Daniel Cotes',a:'Andrés Gómez'};
+let cur=0,stp=0,t0=0,acc=0,running=false,pop=null;
+const steps=s=>$$('.step',s),cum=i=>slides.slice(0,i+1).reduce((a,s)=>a+ +s.dataset.min,0);
+const mmss=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function count(root){if(document.body.classList.contains('static')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ $$('[data-count]',root).filter(e=>e.offsetParent).forEach(e=>{const end=+e.dataset.count,s=performance.now();(function f(t){const k=Math.min(1,(t-s)/1100);e.textContent=Math.round(end*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(s)})}
+function noteHTML(){const s=slides[cur],n=N[cur];return `<p><b>${cur+1}. ${s.dataset.title}</b> · ${WHO[s.dataset.who]} · ${mmss(s.dataset.min*60)} (terminar en ${mmss(cum(cur)*60)})</p><ul>${n.map((x,i)=>`<li${steps(s).length&&cur===4&&i===stp?' style="font-weight:700"':''}>${x}</li>`).join('')}</ul>`+(cur===12?'<p style="margin-top:10px"><b>Preguntas probables</b></p><ul>'+QA.map(q=>`<li><b>${q[0]}</b> ${q[1]}</li>`).join('')+'</ul>':'')}
+function show(i,k=0){const changed=i!==cur||!slides[i].classList.contains('on');cur=i;const s=slides[i],st=steps(s);stp=Math.max(0,Math.min(k,st.length-1));
+ slides.forEach((x,j)=>x.classList.toggle('on',j===i));st.forEach((x,j)=>{x.classList.toggle('on',j===stp);x.style.display=''});grow(s);$$('.tabs button',s).forEach((b,j)=>b.classList.toggle('on',j===stp));
+ $('#who').textContent=WHO[s.dataset.who];$('#pg').textContent=`${i+1} / ${slides.length}`;$('#fill').style.width=`${cum(i)/20*100}%`;$('#help').style.display=i?'none':'';
+ $('#notes').innerHTML=noteHTML();count(changed?s:st[stp]||s);history.replaceState(null,'',`#${i+1}${stp?'.'+(stp+1):''}`);tick();popDraw()}
+function next(){const n=steps(slides[cur]).length;if(stp<n-1)show(cur,stp+1);else if(cur<slides.length-1){if(!cur&&!running&&!acc)clock();show(cur+1)}}
+function prev(){if(stp>0)show(cur,stp-1);else if(cur>0)show(cur-1,steps(slides[cur-1]).length-1)}
+slides.forEach((s,i)=>$$('.tabs button',s).forEach((b,j)=>b.onclick=()=>{b.blur();show(i,j)}));
+const elapsed=()=>acc+(running?(Date.now()-t0)/1000:0);
+function clock(){if(running){acc=elapsed();running=false}else{t0=Date.now();running=true}tick()}
+function tick(){const e=elapsed(),c=$('#clock');c.textContent=`${running?'▶':'❚❚'} ${mmss(e)} / 20:00`;c.classList.toggle('late',e>cum(cur)*60);
+ if(pop&&!pop.closed){const p=pop.document.getElementById('t');if(p){p.textContent=`${mmss(e)} / 20:00`;p.style.color=e>cum(cur)*60?'#d03b3b':'#0b1533'}}}
+setInterval(tick,500);$('#clock').onclick=clock;
+
+function popDraw(){if(!pop||pop.closed)return;const nx=slides[cur+1];pop.document.getElementById('b').innerHTML=noteHTML()+`<p style="color:#7a84a8">Paso ${stp+1} de ${steps(slides[cur]).length||1} · Sigue: ${nx?nx.dataset.title+' ('+WHO[nx.dataset.who]+')':'preguntas'}</p>`}
+function presenter(){pop=window.open('','presentador','width=760,height=720');if(!pop)return;pop.document.open();pop.document.write('<!DOCTYPE html><meta charset="utf-8"><title>Presentador · WallPay</title><body style="font:17px/1.5 system-ui;padding:22px;color:#0b1533;background:#fff"><h1 id="t" style="font-size:44px;margin:0 0 12px"></h1><div id="b"></div></body>');pop.document.close();pop.document.addEventListener('keydown',key);popDraw();tick()}
+
+const over=$('#over');over.innerHTML=slides.map((s,i)=>`<button data-i="${i}"><small>${i+1} · ${WHO[s.dataset.who]} · ${String(s.dataset.min).replace('.',',')} min</small>${s.dataset.title}</button>`).join('');
+$$('button',over).forEach(b=>b.onclick=()=>{over.classList.remove('on');show(+b.dataset.i)});
+
+/* zoom de diagramas */
+const z=$('#zoom'),zi=$('img',z);let k=1,x=0,y=0,drag=null;
+const apply=()=>zi.style.transform=`translate(${x}px,${y}px) scale(${k})`;
+function zoom(n){zi.onload=()=>{k=Math.min(innerWidth/zi.naturalWidth,innerHeight/zi.naturalHeight)*.96;x=(innerWidth-zi.naturalWidth*k)/2;y=(innerHeight-zi.naturalHeight*k)/2;apply()};zi.removeAttribute('src');zi.src=SRC(n);z.classList.add('on')}
+$$('[data-img]').forEach(e=>e.onclick=()=>zoom(e.dataset.img));
+z.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.15:1/1.15;x=e.clientX-(e.clientX-x)*f;y=e.clientY-(e.clientY-y)*f;k*=f;apply()},{passive:false});
+z.onpointerdown=e=>{drag=[e.clientX-x,e.clientY-y];z.setPointerCapture(e.pointerId)};z.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];apply()}};z.onpointerup=()=>drag=null;z.ondblclick=()=>z.classList.remove('on');
+
+function key(e){if(e.ctrlKey||e.metaKey||e.altKey)return;const c=e.key.toLowerCase();
+ if(c==='escape'){z.classList.remove('on');over.classList.remove('on');$('#notes').classList.remove('on');return}
+ if(z.classList.contains('on'))return;
+ if(['arrowright','pagedown',' ','enter','arrowdown'].includes(c)){e.preventDefault();next()}
+ else if(['arrowleft','pageup','backspace','arrowup'].includes(c)){e.preventDefault();prev()}
+ else if(c==='home')show(0);else if(c==='end')show(slides.length-1);
+ else if(c==='n')$('#notes').classList.toggle('on');else if(c==='p')presenter();else if(c==='o')over.classList.toggle('on');
+ else if(c==='t')clock();else if(c==='r'){acc=0;running=false;tick()}
+ else if(c==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+addEventListener('keydown',key);
+const fit=()=>$('#stage').style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1600,innerHeight/900)})`;
+addEventListener('resize',fit);fit();
+if(location.search.includes('static'))document.body.classList.add('static');
+const [a,b]=location.hash.slice(1).split('.').map(Number);show(a?Math.min(a,slides.length)-1:0,b?b-1:0);
+</script>
+</body>
+</html>
