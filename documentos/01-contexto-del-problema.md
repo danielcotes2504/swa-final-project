@@ -10,7 +10,7 @@
 - Idioma de operación: por ahora **solo inglés**. Se planea agregar otros idiomas de forma paulatina (p. ej., neerlandés y papiamento en Curazao, o el idioma de cada isla nueva).
 - Tipos de cliente: **personas, negocios, comercios y agentes**. Los agentes son puntos físicos que recargan saldo en efectivo y cobran comisión.
 
-**Problem statement:** WallPay opera en Curazao sobre un monolito distribuido on-premise que se vuelve lento en los días de pago y en festividades, y que sufre **~6 caídas totales al día, de 20 a 30 min cada una** (2–3 h diarias, según el Product Owner), cuando falla la BD o el nodo de cron. Eso erosiona la confianza de los usuarios: la base de usuarios **está disminuyendo**. Además, procesa webhooks duplicados que generan dobles cobros, y su diseño exige cambiar código por cada tenant nuevo, lo que bloquea la expansión planeada a otras islas. **La empresa no instrumenta la plataforma**: no mide latencia, disponibilidad ni tasa de errores, y los problemas se conocen por el PO, por soporte o por reclamos. La empresa tiene en curso una reescritura en .NET 10 con migración a Microsoft Azure.
+**Problem statement:** WallPay opera en Curazao sobre un monolito distribuido on-premise cuyo servicio se degrada **todos los días**: las operaciones tardan o se interrumpen a mitad de camino, y empeora los días de pago (15 y 30) y en festividades. Además sufre **~6 caídas totales al día, de 20 a 30 min cada una** (2–3 h diarias, según el Product Owner), cuando falla la BD o el nodo de cron. Cuando una operación se interrumpe, el usuario no sabe si se cobró y la repite, lo que alimenta los dobles cobros. Eso erosiona la confianza de los usuarios: la base de usuarios **está disminuyendo**. Además, procesa webhooks duplicados que generan dobles cobros, y su diseño exige cambiar código por cada tenant nuevo, lo que bloquea la expansión planeada a otras islas. **La empresa no instrumenta la plataforma**: no mide latencia, disponibilidad ni tasa de errores, y los problemas se conocen por el PO, por soporte o por reclamos. La empresa tiene en curso una reescritura en .NET 10 con migración a Microsoft Azure.
 
 ## 1.2 Objetivos de negocio
 Cada objetivo se traza luego hacia los atributos de calidad (sección 2) y los escenarios (sección 3).
@@ -21,7 +21,7 @@ Cada objetivo se traza luego hacia los atributos de calidad (sección 2) y los e
 | OB2 | Atender los picos de quincena, fin de mes y festividades sin perder transacciones (son los momentos de mayor ingreso por tarifas) | En los picos se evidencia demasiada lentitud en las transferencias y recargas dentro de la app (reporte del PO) | Desempeño, escalabilidad |
 | OB3 | Expandirse a nuevas islas o marcas blancas sin cambiar código (*time to market*) | Hoy solo Curazao, con expansión planeada a otras islas; "cada isla obliga a cambiar código" | Configurabilidad / extensibilidad |
 | OB4 | Mantener las licencias: KYC/AML y PCI DSS | Dominio regulado | Seguridad, auditabilidad |
-| OB5 | Cero dobles cobros y cero saldos descuadrados | Webhooks duplicados detectados por reclamos y en la conciliación | Consistencia (*Consistency*) |
+| OB5 | Cero dobles cobros y cero saldos descuadrados | Webhooks duplicados detectados por reclamos y en la conciliación, y posibles reintentos de usuarios tras operaciones lentas o interrumpidas (hipótesis: no se mide) | Requisito funcional del ledger (RF3), apoyado en Disponibilidad (reintentos seguros) |
 
 ## 1.3 Usuarios y stakeholders
 | Stakeholder | Perfil | Interés principal (preocupación) |
@@ -81,6 +81,8 @@ Las tarifas pueden ser porcentuales o fijas (y se suman), y admiten tope por com
 | R3 | Proveedores fijos: CyberSource (tarjetas, 3DS), Shufti (KYC), Twilio (SMS/OTP) | Técnica / contractual |
 | R4 | Migración desde el legacy en Laravel con cutover controlado (RF15) | Proyecto |
 | R5 | Hoy solo inglés, pero la plataforma debe permitir agregar idiomas paulatinamente sin cambiar código; moneda por tenant | Negocio |
+| R6 | Conectividad variable en el Caribe (redes móviles y enlaces de agentes y comercios con latencia alta e intermitencias): la plataforma debe tolerar red degradada. Hipótesis a confirmar con medición | Entorno |
+| R7 | SLA objetivo definido por la empresa de desarrollo: **99,95% de disponibilidad mensual** del flujo de pagos (máximo ~21,6 min de caída no planificada al mes) | Organizacional |
 
 ## 1.6 Estadísticas y métricas de uso
 Datos reportados por el negocio. **La empresa no instrumenta la plataforma**: lo que no se mide se declara explícitamente, porque sin línea base no se puede verificar ninguna medida de respuesta.
@@ -90,11 +92,12 @@ Datos reportados por el negocio. **La empresa no instrumenta la plataforma**: lo
 | Islas (tenants) activas | 1 (Curazao); expansión planeada a otras islas del Caribe |
 | Tendencia de usuarios | En descenso |
 | Caídas del servicio | ~6 caídas totales al día, de 20–30 min cada una (2–3 h diarias), cuando falla la BD o el nodo de cron (reporte del PO) |
-| Lentitud en picos | Demasiada lentitud en transferencias y recargas los días 15 y 30 (sobre todo al mediodía) y en festividades (diciembre, Carnaval) (reporte del PO) |
+| Lentitud diaria | Las transferencias y recargas tardan o se interrumpen a mitad de la operación todos los días (reporte del PO) |
+| Lentitud en picos | Se agrava los días 15 y 30 (sobre todo al mediodía) y en festividades (diciembre, Carnaval) (reporte del PO) |
 | Webhooks duplicados o perdidos | Se detectan por reclamos de doble cobro y en la conciliación (callbacks de CyberSource y Shufti) (reporte del PO) |
 | Backlog | 22 épicas, ~210 features/historias |
 | Tipos de transacción con tarifa | 8 (PL, WW, WD, MF, MC, REQ, DBT, SJ) |
 | Rate limit del gateway | 100 solicitudes por minuto por IP |
 | Vida del token de acceso | 1.440 min (24 h) |
 | Caché de plantillas de notificación | 60 s por tenant |
-| **No se mide** | Latencia, disponibilidad, tasa de errores, volumen de transacciones al mes, pagos recurrentes por batch |
+| **No se mide** | Latencia, disponibilidad, tasa de errores, latencia percibida por el cliente (separada de la del servidor), operaciones interrumpidas o en estado incierto, reintentos del cliente, volumen de transacciones al mes, pagos recurrentes por batch |

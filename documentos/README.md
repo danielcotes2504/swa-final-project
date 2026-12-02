@@ -38,4 +38,4 @@ Otros servicios externos: proveedor de email y proveedor de push notifications.
 ## Pendientes / ideas para seguir
 - Diagramas C4 del TO-BE recomendado: hechos (`../diagramas/`). Quedan los del AS-IS y del TO-BE propuesto por la empresa, si se quieren.
 - Afinar las medidas de respuesta y validar las cifras para que sean coherentes entre sí.
-- Decidir si el escenario 3 es Seguridad o Integridad/Consistencia, que en pagos es igual de fuerte.
+- Validar con la empresa de desarrollo el SLA de 99,95% y las cifras de ataque de E3 (1.000 RPM, 10 IP, 5 intentos).

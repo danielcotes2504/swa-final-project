@@ -11,28 +11,27 @@ _Estado: borrador del guion. Falta ensayar con cronómetro y construir las diapo
 |---|---|---|---|---|
 | 1 | Contexto del problema: negocio, usuarios y requerimientos | 3 | A | Sección 1 |
 | 2 | Drivers: metas de negocio, atributos, escenarios, restricciones y preocupaciones | 4 | A | Secciones 2, 3 y 5.2 |
-| 3 | Diseño: estilo, C4 hasta componentes y despliegue | 7 | B | Sección 5 |
+| 3 | Diseño: estilo, C4 hasta componentes | 7 | B | Sección 5 |
 | 4 | Decisiones (ADR) | 3 | B | Sección 6 |
 | 5 | Análisis de riesgos y cierre | 3 | A | Sección 7 |
 | | **Total** | **20** | | |
 
-## 8.2 Guion por diapositiva (14 diapositivas)
+## 8.2 Guion por diapositiva (13 diapositivas)
 | # | Diapositiva | Mensaje que debe quedar | Min |
 |---|---|---|---|
 | 1 | Portada y agenda | Qué se va a evaluar y en qué orden | 0,5 |
 | 2 | El problema | WallPay opera en Curazao con caídas recurrentes y lentitud en los picos; la base de usuarios baja; hay doble cobro por webhooks duplicados | 1 |
 | 3 | Usuarios y requerimientos | Quiénes la usan (personas, negocios, agentes, operadores, tenants) y qué hace (RF1 a RF15) | 1,5 |
 | 4 | Objetivos de negocio | OB1 a OB5 y cómo cada uno induce un atributo | 1 |
-| 5 | Atributos y escenarios | Top 5 y árbol de utilidad; E1, E2 y E3 con sus medidas | 2 |
-| 6 | Drivers, restricciones y preocupaciones | D1 a D5, R1 a R5 y la preocupación de medir y de no sobrediseñar | 1 |
+| 5 | Atributos y escenarios | Top 5 (enfocado en disponibilidad) y árbol de utilidad; E1 con su SLA, E2 y E3 con RPM y ley de Little | 2 |
+| 6 | Drivers, restricciones y preocupaciones | D1 a D5, R1 a R7 y la preocupación de medir y de no sobrediseñar | 1 |
 | 7 | Estilo arquitectónico (ADR-001) | Los 8 estilos frente a 5 criterios derivados de los drivers; por qué basada en servicios y por qué se descartan monolito modular, microservicios, SOA y EDA como estilo único | 2 |
 | 8 | C4 nivel 1 y 2 | Contexto y los contenedores; qué hace cada uno | 2 |
-| 9 | C4 nivel 3 | Componentes del Servicio de Transacciones (el más crítico) y, en una línea, los demás | 1,5 |
-| 10 | Despliegue | Zonas, réplica síncrona del ledger y región secundaria | 0,5 |
-| 11 | Trazabilidad driver → táctica → elemento | Cómo cada escenario se cumple (con la vista dinámica del P2P o del webhook) | 1 |
-| 12 | ADR | Las decisiones clave: 002, 003 y 006 (el 001 ya se mostró en la diapositiva 7); el resto en el anexo | 3 |
-| 13 | Riesgos | Evaluación filtrada (altos) y los 4 temas de riesgo | 2 |
-| 14 | Cierre | Qué se cumple, qué queda abierto y los próximos pasos | 1 |
+| 9 | C4 nivel 3 | Componentes del Servicio de Transacciones (el más crítico) y, en una línea, los demás | 2 |
+| 10 | Trazabilidad driver → táctica → elemento | Cómo cada escenario se cumple sobre los diagramas C4 | 1 |
+| 11 | ADR | Las decisiones clave: 002, 003 y 006 (el 001 ya se mostró en la diapositiva 7); el resto en el anexo | 3 |
+| 12 | Riesgos | Evaluación filtrada (altos) y los 4 temas de riesgo | 2 |
+| 13 | Cierre | Qué se cumple, qué queda abierto y los próximos pasos | 1 |
 
 **Anexo (no se proyecta, para preguntas):** los nueve ADR completos, el registro de riesgos, los diagramas de los otros componentes y las alternativas descartadas.
 
@@ -44,11 +43,9 @@ Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H
 
 | Atributo | Escenario | (Negocio, Riesgo) |
 |---|---|---|
-| Disponibilidad | E1 · falla de la BD del ledger | (H, H) |
+| Disponibilidad | E1 · falla de la BD del ledger (SLA 99,95%) | (H, H) |
 | Desempeño | E2 · contención en el pico | (H, M) |
-| Seguridad | E3 · toma de cuenta | (H, M) |
-| Consistencia | E4 · webhook duplicado | (H, M) |
-| Configurabilidad | E5 · alta de una isla | (H, M) |
+| Seguridad | E3 · toma de cuenta con ataques automatizados | (H, M) |
 
 ### Riesgos y no-riesgos
 - **Riesgos:** los de la sección 7 (R-01 a R-15), con los cuatro temas de riesgo.
@@ -62,6 +59,8 @@ Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H
 - Tamaño de los lotes del Worker y límite de concurrencia → latencia de los pagos.
 - Umbrales de las reglas de riesgo → fricción y fraude.
 - Vida del token (15 min) → seguridad y fricción.
+- Límite de 100 RPM por IP y de 5 intentos por cuenta → seguridad y rechazo de usuarios legítimos.
+- SLA de 99,95% → redundancia exigida y costo.
 
 ### Puntos de trade-off
 | Decisión | Mejora | Empeora |
@@ -81,6 +80,10 @@ Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H
 | ¿No es sobrediseño para 900 usuarios? | Cada elemento responde a un escenario; se descartaron Redis, CQRS, Event Sourcing, Cosmos y Fabric por falta de uno. La causa del dolor es la contención, no el volumen |
 | ¿Cómo garantiza RPO = 0 y RTO ≤ 60 s? | La réplica síncrona cubre RPO = 0 ante falla de nodo o zona. El RTO se verifica con un failover forzado. Ante la caída de una región, el RPO es mayor que cero (R-01) |
 | ¿Qué pasa si CyberSource envía dos veces el webhook? | El inbox deduplica por id de evento y aplica el efecto en la misma transacción del ledger (ADR-004) |
+| ¿Por qué disponibilidad y no consistencia? | Ante una partición no se garantizan ambas (CAP) y perseguir las dos es el caso del Vasa. El síntoma que aleja usuarios es la indisponibilidad; la corrección del ledger queda como requisito funcional, y entre servicios se acepta consistencia eventual |
+| Si priorizan disponibilidad, ¿por qué réplica síncrona y RPO = 0? | RPO = 0 es perder cero dinero al recuperarse. La réplica síncrona en zonas distintas permite el failover sin pérdida; el costo es algo de latencia en cada escritura |
+| ¿De dónde sale el 99,95%? | Es el SLA que define la empresa de desarrollo: ~21,6 min al mes, frente a 60–90 h hoy. Un failover de ≤ 60 s cabe con holgura |
+| ¿Cómo dimensionan el ataque de E3? | 1.000 RPM ≈ 16,7 solicitudes/s; con W = 2 s, L = λW ≈ 33 simultáneas frente a menos de 1 en el pico legítimo |
 | ¿Y si Identidad está caído? | Los pagos con un JWT vigente siguen (validación local); no se pueden iniciar sesiones ni step-ups nuevos (R-03) |
 | ¿Cómo agregan una isla nueva? | Con un alta de datos: tarifas, límites, moneda, idiomas y plantillas, propagados por eventos (ADR-007) |
 | ¿Cómo sé que cumple si no miden nada? | Por eso el ADR-009: se instrumenta y se toma una línea base antes del cutover, y las cifras se ajustan con datos |
@@ -90,6 +93,5 @@ Escala (valor de negocio, riesgo técnico) en H/M/L; se atiende primero lo (H, H
 ## 8.5 Lista de verificación antes de presentar
 - [ ] Ensayo con cronómetro: ≤ 20 min.
 - [ ] Cada diagrama C4 legible a distancia (mostrar uno por diapositiva y volver a la vista general antes de cambiar de nivel).
-- [ ] E4 y E5 migrados a la sección 3 y la sección 4 alineada con la 5.
 - [ ] Confirmar que toda cifra tenga respaldo.
 - [ ] Anexo y respuestas de la tabla 8.4 revisados por la pareja.

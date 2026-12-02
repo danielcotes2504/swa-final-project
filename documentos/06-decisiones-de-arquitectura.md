@@ -11,20 +11,20 @@ Nueve decisiones tomadas en el diseño de la sección 5. Cada ADR usa: **Título
 |---|---|---|---|
 | 001 | Estilo: arquitectura basada en servicios con cuatro servicios de dominio y un broker de mensajes | Todos | 0 |
 | 002 | Azure SQL Business Critical, zona redundante, para el ledger | D1 | 1 |
-| 003 | Mensajería asíncrona con Azure Service Bus, outbox e inbox | D1, D2, D4 | 1, 2 |
-| 004 | Idempotencia y ledger de doble entrada append-only | D4 | 3 |
+| 003 | Mensajería asíncrona con Azure Service Bus, outbox e inbox | D1, D2 | 1, 2 |
+| 004 | Idempotencia y ledger de doble entrada append-only | D1 | 1 |
 | 005 | Trabajo diferido en un Worker a baja prioridad | D2 | 2 |
-| 006 | Step-up con un segundo factor que no es SMS y tokens de corta vida | D3 | 4 |
-| 007 | Multi-tenancy en base compartida, con seguridad a nivel de fila y configuración por evento | D5 | 5 |
+| 006 | Step-up con un segundo factor que no es SMS, límites de intentos y tokens de corta vida | D3 | 3 |
+| 007 | Multi-tenancy en base compartida, con seguridad a nivel de fila y configuración por evento | D4 | 4 |
 | 008 | Azure Container Apps con al menos dos réplicas en zonas distintas | D1 | 0, 1 |
-| 009 | Observabilidad con OpenTelemetry y Azure Monitor desde el primer día | Todos | transversal |
+| 009 | Observabilidad con OpenTelemetry y Azure Monitor desde el primer día | D5 | 5 |
 
 ---
 
 ## ADR-001. Arquitectura basada en servicios con cuatro servicios de dominio y un broker de mensajes
 **Estado:** Propuesto
 
-**Contexto.** La plataforma actual es un monolito distribuido: llamadas HTTP síncronas, despliegues coordinados y una base sin réplica. La empresa ya reescribe en .NET 10 con tres servicios (Onboarding/Clientes, Identidad y Transacciones). Hay ~900 usuarios, una base que desciende y una plataforma que hoy no se mide. El estilo es la decisión que condiciona todas las demás: define cómo se aíslan las fallas (D1), dónde compiten los pagos por recursos (D2), si el pago puede ser una transacción local (D4) y cuánto cuesta sumar una isla y operar el sistema (D5).
+**Contexto.** La plataforma actual es un monolito distribuido: llamadas HTTP síncronas, despliegues coordinados y una base sin réplica. La empresa ya reescribe en .NET 10 con tres servicios (Onboarding/Clientes, Identidad y Transacciones). Hay ~900 usuarios, una base que desciende y una plataforma que hoy no se mide. El estilo es la decisión que condiciona todas las demás: define cómo se aíslan las fallas (D1), dónde compiten los pagos por recursos (D2), si el pago puede ser una transacción local (RF3) y cuánto cuesta sumar una isla (D4) y operar el sistema.
 
 **Criterios de decisión.** Salen de los drivers de la sección 5:
 
@@ -32,8 +32,8 @@ Nueve decisiones tomadas en el diseño de la sección 5. Cada ADR usa: **Título
 |---|---|---|
 | C1 Tolerancia a fallos | D1 | Que la caída de un componente (notificaciones, jobs, identidad) no tumbe los pagos: mínimo 3 de 5 |
 | C2 Capacidad de respuesta | D2 | Que los pagos no se serialicen detrás de trabajo diferido ni de cadenas síncronas largas |
-| C3 Consistencia | D4 | Que el pago sea una transacción ACID local, sin sagas entre servicios |
-| C4 Desplegabilidad y evolutividad | D5 | Desplegar y evolucionar partes por separado; sumar una isla sin tocar el resto |
+| C3 Transacción local | RF3, D1 | Que el pago sea una transacción ACID local, sin sagas entre servicios |
+| C4 Desplegabilidad y evolutividad | D4 | Desplegar y evolucionar partes por separado; sumar una isla sin tocar el resto |
 | C5 Costo y simplicidad | Preocupaciones | Costo máximo moderado ($$): la base de usuarios baja y la empresa no tiene observabilidad |
 
 La escalabilidad y la elasticidad extremas **no** son un criterio: el pico de E2 es de ~150 solicitudes en 5 min.
@@ -56,12 +56,12 @@ Por qué se descarta cada uno:
 2. **Tuberías y filtros:** es para procesamiento unidireccional por etapas; un pago es una interacción con respuesta inmediata.
 3. **SOA:** parte la plataforma por capas técnicas, con un bus central y servicios reutilizables que acoplan los despliegues. Es el estilo más caro de los distribuidos y repetiría el acoplamiento que hoy duele.
 4. **Microservicios:** es el estilo con mejores calificaciones de ingeniería, pero tiene el costo más alto, la respuesta más baja (2) por la red y la seguridad en cada endpoint, y exige que cada servicio tenga su base. Partir Ledger y Payments obligaría a sagas para cada pago, y necesitar una saga señala una frontera mal trazada. Además exige observabilidad, plataforma y pruebas de contrato que hoy no existen: la empresa no mide la plataforma. Con ~900 usuarios, su ventaja (escalar por partes) no responde a ningún escenario.
-5. **Basada en eventos como estilo único:** da la mejor respuesta y tolerancia a fallos, pero los flujos no son deterministas, son difíciles de probar y dejan el saldo con consistencia eventual, inaceptable para el ledger (D4).
+5. **Basada en eventos como estilo único:** da la mejor respuesta y tolerancia a fallos, pero los flujos no son deterministas, son difíciles de probar y dejan el saldo con consistencia eventual, inaceptable para el ledger (RF3).
 6. **Basada en servicios:** pocos servicios de dominio de grano grueso, con su base y ACID local. Es el estilo distribuido más barato y simple, y la única opción que pasa todos los criterios.
 
 **Decisión.** Usaremos una **arquitectura basada en servicios**, con cuatro servicios de dominio (Identidad, Clientes y Tenants, Transacciones y Notificaciones), una base por servicio y un API Gateway delante. Los servicios se integran con un **broker de mensajes** (el estilo basado en eventos, solo en su variante de broker y solo donde da valor: integración entre servicios y notificaciones; ADR-003). Las partes críticas siguen un estilo síncrono y transaccional: el Servicio de Transacciones conserva ledger, tarifas, pagos y alcancías juntos para que el pago sea una **transacción local**.
 
-La justificación de negocio es el costo y el tiempo: es el estilo que cumple la disponibilidad (D1) y el desempeño (D2) que recuperan la confianza del usuario con el costo más bajo, y reaprovecha los tres servicios que la empresa ya construye. La justificación técnica es que aísla fallas y cargas distintas sin pagar la complejidad de los microservicios y sin perder la transacción ACID del pago.
+La justificación de negocio es el costo y el tiempo: es el estilo que cumple la disponibilidad (D1) y el desempeño (D2) que recuperan la confianza del usuario con el costo más bajo, y reaprovecha los tres servicios que la empresa ya construye. La justificación técnica es que aísla fallas y cargas distintas sin pagar la complejidad de los microservicios y conservando la transacción local del pago.
 
 **Consecuencias.**
 - (+) Una caída de Notificaciones o de Identidad no tumba la ruta de pagos. Costo y operación moderados.
@@ -79,7 +79,7 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 ## ADR-002. Azure SQL Business Critical, zona redundante, para el ledger
 **Estado:** Propuesto
 
-**Contexto.** E1 exige detectar la falla de la base del ledger en ≤ 10 s, recuperarse en ≤ 60 s y no perder transacciones confirmadas (RPO = 0). Hoy la base no tiene réplica ni failover/. La restricción R2 fija SQL Server. Alternativas:
+**Contexto.** E1 exige detectar la falla de la base del ledger en ≤ 10 s, recuperarse en ≤ 60 s y no perder transacciones confirmadas (RPO = 0), dentro de un SLA de 99,95% mensual. Hoy la base no tiene réplica ni failover. La restricción R2 fija SQL Server. Alternativas:
 1. **SQL Server en máquinas virtuales** con grupo de disponibilidad: control total, pero la empresa opera el failover.
 2. **Azure SQL General Purpose zona redundante:** más barata, pero con almacenamiento remoto y sin réplica síncrona legible.
 3. **Azure SQL Business Critical zona redundante:** réplicas síncronas en otras zonas con failover automático y una secundaria legible.
@@ -124,20 +124,20 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 ## ADR-004. Idempotencia y ledger de doble entrada append-only
 **Estado:** Propuesto
 
-**Contexto.** Los webhooks de CyberSource y Shufti llegan perdidos o duplicados y producen reclamos de doble cobro y saldos descuadrados/ (OB5). Los reintentos de la app también pueden duplicar una orden. Alternativas:
+**Contexto.** Los webhooks de CyberSource y Shufti llegan perdidos o duplicados y producen reclamos de doble cobro y saldos descuadrados (OB5). Para cumplir E1 las solicitudes en curso durante un failover deben reintentarse, y la app también reintenta cuando la red móvil se corta: sin protección, reintentar duplica el cobro. Alternativas:
 1. **Bloqueos o transacciones distribuidas** entre servicios: caras y frágiles.
 2. **Saga con compensaciones:** necesaria solo si el pago cruza servicios, lo que ADR-001 evita.
 3. **Idempotencia + inbox + ledger inmutable** dentro del servicio, con transacción local.
 
-**Decisión.** Exigiremos una **Idempotency-Key** en toda operación que mueva dinero, registraremos cada webhook en un **inbox** deduplicado por el id del evento y aplicaremos su efecto en la **misma transacción local**. El ledger será de **doble entrada y append-only**: las correcciones son asientos nuevos, nunca actualizaciones. Es la forma más simple de garantizar que el duplicado no produzca efecto y de conservar la trazabilidad que pide el regulador.
+**Decisión.** Exigiremos una **Idempotency-Key** en toda operación que mueva dinero, registraremos cada webhook en un **inbox** deduplicado por el id del evento y aplicaremos su efecto en la **misma transacción local**. El ledger será de **doble entrada y append-only**: las correcciones son asientos nuevos, nunca actualizaciones. Toda solicitud repetida con la misma clave devolverá el resultado de la primera ejecución, y el servicio expondrá la **consulta del estado de la operación** por esa clave (confirmada, pendiente o fallida). La app reutilizará la clave en cada reintento y consultará el estado antes de pedirle al usuario que repita. Las claves se conservan al menos 24 h. Es la forma más simple de garantizar que el duplicado no produzca efecto, que el usuario sepa en qué quedó su operación y de conservar la trazabilidad que pide el regulador.
 
 **Consecuencias.**
-- (+) 0 dobles cobros por duplicado; trazabilidad completa y conciliación sencilla.
+- (+) 0 dobles cobros por duplicado o por reintento del cliente; el usuario conoce el estado de su operación; trazabilidad completa y conciliación sencilla.
 - (−) Tabla de claves e inbox que crecen: requieren retención y depuración.
 - (−) El webhook fuera de orden necesita una máquina de estados del pago.
 - (−) Los clientes (la app) deben generar y reusar la clave.
 
-**Cumplimiento.** Prueba de propiedad en el pipeline: N entregas del mismo webhook producen un solo asiento; prueba de que ningún proceso hace UPDATE o DELETE sobre la tabla de asientos; conciliación diaria con el reporte del proveedor.
+**Cumplimiento.** Prueba de propiedad en el pipeline: N entregas del mismo webhook producen un solo asiento; prueba de que ningún proceso hace UPDATE o DELETE sobre la tabla de asientos; prueba de reintento tras un corte de conexión simulado, que debe producir un solo asiento y devolver el mismo resultado; conciliación diaria con el reporte del proveedor.
 
 **Notas.** Autor: equipo del proyecto. Fecha: 2026-11-30.
 
@@ -146,7 +146,7 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 ## ADR-005. Trabajo diferido en un Worker a baja prioridad
 **Estado:** Propuesto
 
-**Contexto.** Los pagos recurrentes y programados, las contribuciones y los reportes corren como cron en un único nodo y compiten con los pagos por la misma base/. Con ~900 usuarios, la lentitud en los picos viene de la **contención**, no del volumen (E2). Alternativas:
+**Contexto.** Los pagos recurrentes y programados, las contribuciones y los reportes corren como cron en un único nodo y compiten con los pagos por la misma base. Con ~900 usuarios, la lentitud en los picos viene de la **contención**, no del volumen (E2). Alternativas:
 1. **Escalar la base y el cómputo:** costo sin atacar la causa.
 2. **Caché (Redis) y CQRS:** más piezas y consistencia eventual en el saldo, sin escenario que las motive.
 3. **Separar el trabajo diferido** en un Worker con prioridad baja, colas acotadas y lotes pequeños, y mover los reportes a la réplica legible.
@@ -164,15 +164,15 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 
 ---
 
-## ADR-006. Step-up con un segundo factor que no es SMS y tokens de corta vida
+## ADR-006. Step-up con un segundo factor que no es SMS, límites de intentos y tokens de corta vida
 **Estado:** Propuesto
 
-**Contexto.** E3: un atacante con credenciales robadas (phishing o SIM swap) intenta vaciar la cuenta desde un dispositivo nuevo. Hoy los tokens duran 24 h, una ventana amplia. El SMS no sirve como segundo factor ante un SIM swap. Alternativas:
+**Contexto.** E3: un atacante con credenciales robadas (phishing o SIM swap) intenta vaciar cuentas desde dispositivos nuevos, con hasta 1.000 RPM repartidas en 10 IP. Hoy los tokens duran 24 h, una ventana amplia. El SMS no sirve como segundo factor ante un SIM swap. Alternativas:
 1. **OTP por SMS** como único refuerzo: vulnerable a SIM swap.
 2. **Token de 24 h** sin refuerzo: ventana de ataque amplia.
 3. **Step-up con segundo factor ligado al dispositivo** (biometría o aprobación en un dispositivo vinculado), **JWT de 15 min** y refresh rotable.
 
-**Decisión.** Usaremos **step-up authentication** con un segundo factor **que no es SMS**, ligado a un dispositivo registrado, para toda operación de riesgo (dispositivo nuevo, beneficiario nuevo o monto alto). Identidad emite un *step-up token* firmado y ligado a la operación; el Servicio de Transacciones lo valida **sin llamar a Identidad** y decide el riesgo con datos locales. Los JWT durarán 15 min con refresh rotable. Es la forma de cumplir E3 sin crear una dependencia síncrona en el camino del pago.
+**Decisión.** Usaremos **step-up authentication** con un segundo factor **que no es SMS**, ligado a un dispositivo registrado, para toda operación de riesgo (dispositivo nuevo, beneficiario nuevo o monto alto). Identidad emite un *step-up token* firmado y ligado a la operación; el Servicio de Transacciones lo valida **sin llamar a Identidad** y decide el riesgo con datos locales. Los JWT durarán 15 min con refresh rotable. El Gateway admitirá hasta 100 RPM por IP e Identidad restringirá la cuenta tras 5 intentos fallidos en 1 min, porque el límite por IP no frena un ataque distribuido. Es la forma de cumplir E3 sin crear una dependencia síncrona en el camino del pago.
 
 **Consecuencias.**
 - (+) El atacante sin el dispositivo no mueve fondos; menor ventana de exposición.
@@ -210,7 +210,7 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 ## ADR-008. Azure Container Apps con al menos dos réplicas en zonas distintas
 **Estado:** Propuesto
 
-**Contexto.** R1 fija Azure. En el estado actual un solo nodo de cron y una sola instancia por servicio son puntos únicos de falla/; migrarlos tal cual (*lift-and-shift*) paga la nube sin ganar disponibilidad. Alternativas:
+**Contexto.** R1 fija Azure. En el estado actual un solo nodo de cron y una sola instancia por servicio son puntos únicos de falla; migrarlos tal cual (*lift-and-shift*) paga la nube sin ganar disponibilidad. Alternativas:
 1. **Una instancia por servicio** (lift-and-shift): sin redundancia.
 2. **Kubernetes administrado (AKS):** flexible, pero con una carga operativa que cuatro servicios y este equipo no justifican.
 3. **Azure Container Apps** con réplicas en varias zonas: contenedores gestionados con escalado y sondeos de salud.
@@ -231,12 +231,12 @@ La justificación de negocio es el costo y el tiempo: es el estilo que cumple la
 ## ADR-009. Observabilidad con OpenTelemetry y Azure Monitor desde el primer día
 **Estado:** Propuesto
 
-**Contexto.** La empresa no mide latencia, disponibilidad ni errores; los problemas se conocen por el Product Owner y por reclamos. Sin medición, ninguna medida de los escenarios (≤ 10 s, ≤ 60 s, p95 ≤ 1,5 s) se puede verificar, y una arquitectura distribuida sin trazas es más difícil de depurar. Alternativas:
+**Contexto.** La empresa no mide latencia, disponibilidad ni errores; los problemas se conocen por el Product Owner y por reclamos. Sin medición, ni el SLA de 99,95% ni las medidas de los escenarios (≤ 10 s, ≤ 60 s, p95 ≤ 1,5 s) se pueden verificar, y una arquitectura distribuida sin trazas es más difícil de depurar. Alternativas:
 1. **Seguir sin instrumentar:** E1 y E2 quedan sin verificar.
 2. **Herramienta propietaria de un proveedor** por servicio: acopla el código al proveedor.
 3. **OpenTelemetry** en todos los servicios, con exportación a Azure Monitor / Application Insights.
 
-**Decisión.** Instrumentaremos todos los servicios con **OpenTelemetry** (trazas, métricas y logs con un id de correlación) y los exportaremos a **Azure Monitor / Application Insights**. Definiremos paneles y alertas con las medidas de E1 a E3 y una **línea base** antes del cutover. Es un requisito previo: sin medición no hay forma de saber si el diseño cumple.
+**Decisión.** Instrumentaremos todos los servicios con **OpenTelemetry** (trazas, métricas y logs con un id de correlación) y los exportaremos a **Azure Monitor / Application Insights**. Definiremos paneles y alertas con el SLA y las medidas de E1 a E3 y una **línea base** antes del cutover. Es un requisito previo: sin medición no hay forma de saber si el diseño cumple.
 
 **Consecuencias.**
 - (+) Medidas verificables; correlación entre servicios; neutralidad frente al proveedor.

@@ -13,8 +13,8 @@ Cada hoja lleva (valor de negocio, riesgo técnico) en escala H/M/L.
 | Disponibilidad | Falla de la BD del ledger | E1 | (H, H) |
 | Desempeño | Contención en la carga pico (días de pago y festividades) | E2 | (H, M): el volumen es bajo (~900 usuarios), así que el riesgo técnico es medio |
 | Seguridad | Toma de cuenta (*account takeover*) | E3 | (H, M) |
-| Consistencia | Webhook duplicado | — (fuera del alcance de los 3) | (H, M) |
-| Configurabilidad | Alta de una isla nueva | — | (H, M) |
+| Configurabilidad | Alta de una isla nueva | — (fuera de los 3 escenarios) | (H, M) |
+| Observabilidad | Medir disponibilidad, latencia y errores | — (fuera de los 3 escenarios) | (H, L) |
 
 ---
 
@@ -34,9 +34,9 @@ y no duplica cobros._
 | Artefacto | Almacenamiento: BD del ledger del servicio de Transacciones |
 | Ambiente | Operación normal, en la hora pico de un día de pago (día 15 o 30, al mediodía) |
 | Respuesta | Detecta la falla, enmascara la caída frente al usuario (las solicitudes en curso se reintentan), continúa operando sobre la réplica e informa al operador |
-| Medida | Detección ≤ 10 s · RTO ≤ 60 s · RPO = 0 para transacciones confirmadas · 0 cobros duplicados · ≤ 0,5% de solicitudes fallidas durante el failover |
+| Medida | **Disponibilidad ≥ 99,95% mensual** (SLA, ≤ 21,6 min de caída no planificada al mes) · detección ≤ 10 s · RTO ≤ 60 s · RPO = 0 para transacciones confirmadas · 0 cobros duplicados · ≤ 0,5% de solicitudes fallidas durante el failover |
 
-> La medida es la de **este** estímulo (una falla de la BD), no un SLA. El caso no tiene un SLA formal: el escenario contribuye a OB1 (eliminar las caídas recurrentes que erosionan la confianza).
+> **SLA:** la empresa de desarrollo define como aceptable un **99,95% de disponibilidad mensual** del flujo de pagos (R7). Se calcula sobre caídas no planificadas: las ventanas de mantenimiento programado no cuentan. Equivale a ~21,6 min al mes, frente a las 60–90 h que hoy se estiman a partir del reporte del PO (~88–92%).
 
 ---
 
@@ -71,15 +71,27 @@ a servicios del sistema y de cambiar datos* · Artefacto *servicios del sistema 
 Respuesta *proteger de acceso no autorizado, identificar a las partes con certeza, registrar y notificar* · Medida *exactitud de detección,
 tiempo hasta detectar, cuánto del recurso se compromete*.
 
-**Escenario concreto:** _Un atacante externo, con credenciales obtenidas por phishing o SIM swap, inicia sesión de noche desde un dispositivo nuevo
-e intenta transferir todo el saldo a una cuenta desconocida. El sistema exige verificación adicional, retiene la transferencia, notifica al titular
-y registra el intento: 0 fondos transferidos sin verificación y detección en < 2 s._
+**Escenario concreto:** _Un atacante externo, con credenciales obtenidas por phishing o SIM swap, lanza de noche intentos automatizados de inicio de sesión y de
+transferencia desde dispositivos nuevos, a razón de hasta 1.000 solicitudes por minuto (RPM) repartidas en 10 direcciones IP, para vaciar cuentas hacia un beneficiario
+desconocido. El sistema detecta el ataque en < 2 s, exige verificación adicional, retiene las transferencias, notifica al titular y sigue atendiendo a los usuarios legítimos:
+0 fondos transferidos sin verificación._
 
 | Parte | Detalle |
 |---|---|
-| Fuente | Humano externo no identificado, con credenciales válidas robadas (phishing o SIM swap) |
-| Estímulo | Intento no autorizado de acceder a la cuenta y transferir el saldo completo a un beneficiario nuevo |
-| Artefacto | Servicio de Identidad/Login y servicio de Transacciones (pagos P2P) |
+| Fuente | Humano externo no identificado, con credenciales válidas robadas (phishing o SIM swap) y herramientas de automatización |
+| Estímulo | Intentos no autorizados de acceso y de transferencia del saldo completo a un beneficiario nuevo, hasta **1.000 RPM** desde 10 IP |
+| Artefacto | API Gateway, servicio de Identidad y servicio de Transacciones (pagos P2P) |
 | Ambiente | En línea y totalmente operativo, en horario nocturno (00:00–05:00) |
-| Respuesta | Identifica a la parte con certeza (exige un segundo factor no basado en SMS), retiene la transferencia, notifica al titular y registra el intento en la auditoría |
-| Medida | 100% de las transferencias desde dispositivos nuevos pasan por verificación adicional · detección en < 2 s · notificación en < 30 s · 0 fondos transferidos sin verificación · el 100% de los intentos queda registrado de forma inmutable |
+| Respuesta | Detecta el patrón de ataque, identifica a la parte con certeza (segundo factor que no es SMS), retiene la transferencia, restringe el acceso, notifica al titular y registra cada intento |
+| Medida | Detección en < 2 s · ≤ 100 RPM admitidas por IP y ≤ 5 intentos fallidos por cuenta en 1 min antes de restringirla · 100% de las transferencias desde dispositivos nuevos con verificación adicional · 0 fondos transferidos sin verificación · notificación en < 30 s · 100% de los intentos registrados de forma inmutable · los pagos legítimos mantienen p95 ≤ 1,5 s durante el ataque |
+
+### Dimensionamiento con RPM y ley de Little
+La ley de Little relaciona las solicitudes simultáneas en el sistema (**L**) con la tasa de llegada (**λ**) y el tiempo que cada una permanece en él (**W**): **L = λ × W**.
+
+| Carga | λ | W | L = λ × W |
+|---|---|---|---|
+| Pagos legítimos en el pico (E2: ~150 solicitudes en 5 min) | 30 RPM = 0,5 solicitudes/s | 1,5 s (p95) | ≈ 0,75 simultáneas |
+| Ataque admitido en el peor caso (10 IP × 100 RPM) | 1.000 RPM ≈ 16,7 solicitudes/s | 2 s (límite de detección) | ≈ 33 simultáneas |
+
+El ataque multiplica por ~33 la tasa de llegada y por ~44 la concurrencia. Por eso la evaluación de riesgo debe sostener **al menos 35 evaluaciones simultáneas** sin degradar los pagos legítimos,
+y el límite por IP no basta: un ataque distribuido en más IP crece de forma lineal, así que se necesita además la restricción **por cuenta**. Los valores de W son cotas (p95 y límite de detección), no promedios medidos, por lo que L queda estimada por lo alto.
