@@ -7,12 +7,12 @@ Archivos del proyecto: `../swa-final-project/` (enunciado e instrucciones) y `..
 | # | Sección | Estado | Última revisión | Pendientes clave |
 |---|---|---|---|---|
 | 1 | Contexto del problema | Borrador | 2026-11-21 (reestructura) | Validar OB1–OB5 y restricciones R1–R5 🧪 |
-| 2 | Identificación de atributos de calidad (top 5) | Borrador | 2026-11-21 (reestructura) | Confirmar #5 = configurabilidad multi-tenant |
-| 3 | Escenarios de atributos de calidad (3) | Borrador | 2026-11-21 (reestructura) | Validar cifras 🧪 (detección ≤10 s, 60 TPS, ≤15 min diferido) |
-| 4 | Tácticas y patrones | Borrador | — | — |
-| 5 | Diseño ADD (drivers ≤5, conceptos, C4) | Borrador | 2026-11-30 | Validar DSL con Structurizr; mover E4 y E5 a S3; alinear S4 |
+| 2 | Identificación de atributos de calidad (top 5) | Borrador | 2026-12-02 | Top 5 enfocado en disponibilidad; confirmar con la pareja |
+| 3 | Escenarios de atributos de calidad (3) | Borrador | 2026-12-02 | Validar SLA 99,95% y cifras de ataque de E3 |
+| 4 | Tácticas y patrones | Borrador | 2026-12-02 | — |
+| 5 | Diseño ADD (drivers ≤5, conceptos, C4) | Borrador | 2026-12-02 | Validar DSL con Structurizr |
 | 6 | Decisiones (≥5 ADR) | Borrador | 2026-11-30 | 9 ADR en estado Propuesto; falta aprobación |
-| 7 | Análisis de riesgos (matriz + mitigación) | Borrador | 2026-11-30 | Lluvia de riesgos con otra persona; dueños reales |
+| 7 | Análisis de riesgos (matriz + mitigación) | Borrador | 2026-12-02 | Lluvia de riesgos con otra persona; dueños reales |
 | 8 | Presentación (≤20 min) | Borrador | 2026-11-30 | Construir diapositivas y ensayar |
 
 Estados: Sin empezar · Borrador · En revisión · Listo
@@ -189,3 +189,39 @@ Reescritura en **.NET 10** con:
 ### 2026-11-30 — ADR del estilo reforzado (pedido del profesor)
 - El profesor espera ver el ADR de elección del estilo con alternativas y justificación. ADR-001 ahora tiene: 5 criterios de decisión derivados de los drivers, tabla de los 8 estilos con sus calificaciones (costo, simplicidad, tolerancia a fallos, respuesta, desplegabilidad, evolutividad), el motivo de cada descarte y la decisión híbrida (basada en servicios + broker).
 - S5.3 apunta al ADR-001; S8 le dedica 2 min (diap. 7) y suma la pregunta "¿por qué ese estilo?" (los tiempos siguen sumando 20 min).
+
+### 2026-12-01 — S1: verificación del cambio propuesto (conectividad y síntoma diario)
+- Aclaración del usuario: el acceso falla todos los días, no solo en picos; el síntoma es "entra pero tarda o falla a mitad de la operación" (distinto de las caídas totales). Idea del usuario: la conectividad del Caribe puede contribuir.
+- Verificado contra el curso: la estructura de S1 (problem statement, restricciones, objetivos, stakeholders) coincide con Entendimiento del negocio (2-fundamentos, diap. 29) y con el paso 1 del QAW (1-asr, diap. 18). Los atributos ligados caen en ISO 25010: Time Behaviour (Performance Efficiency), Availability y Fault Tolerance (Reliability), Functional Correctness (Functional Suitability).
+- Propuesta pendiente de aprobación (no aplicada a `documentos/`): reformular síntoma diario vs. picos en 1.1 y 1.6; reintentos como posible causa de doble cobro en OB5; nueva R6 de conectividad variable como hipótesis; más filas en "No se mide" (latencia del cliente, operaciones interrumpidas, reintentos).
+
+### 2026-12-01 — Nueva carpeta `entregables/`
+- `entregables/wallpay-documento.md`: versión legible y única de las 8 secciones, con los 10 diagramas C4 en `entregables/diagramas/`. `documentos/` sigue siendo la fuente de trabajo.
+- Adaptación: sin la columna ISO/IEC 25010, sin estados ni notas de borrador, sin referencias al repo; S8 solo con estructura de 20 min y evaluación (sin guion por diapositiva, preguntas del comité ni checklist).
+- S4 reconstruida desde las iteraciones de S5 (el borrador de `documentos/04` aún propone Redis, CQRS, Kafka y Saga, que S5 descarta). E4 y E5 quedan referenciados desde S2 y S3 hacia 5.2.
+- No incluye los cambios propuestos de conectividad y síntoma diario (pendientes de aprobación). Quedan en `documentos/` marcas sueltas "/" por limpiar (p. ej. 5.1, ADR-002, ADR-004, ADR-005, ADR-008).
+
+### 2026-12-01 — Cambios aprobados aplicados (S1 y S2)
+- S1 (`documentos/01` y `entregables/`): síntoma diario separado de los picos (1.1, 1.6), reintentos como posible causa de doble cobro en OB5 (hipótesis), nueva R6 de conectividad variable (Entorno, hipótesis a medir) y más filas en "No se mide".
+- S2: quitada la columna ISO/IEC 25010 de 2.3 y 2.4 y la nota asociada; la fila de Desempeño refleja el síntoma diario.
+- Pendiente: decidir si `01-instrucciones-proyecto.md` y el skill dejan de pedir ISO/IEC 25010; los escenarios de la S3 aún miden solo el pico (falta un escenario o medida para operación normal y reintento seguro).
+
+### 2026-12-01 — Escenario E6 (reintento seguro con red degradada)
+- Nuevo E6 en S3 (`documentos/03` y `entregables/`): consistencia ante una operación interrumpida y reintentada con la misma Idempotency-Key, en operación normal. Medida: 0 duplicados, reintento p95 ≤ 1,5 s, estado consultable en ≤ 3 s, clave ≥ 24 h 🧪 (cifras a validar al medir).
+- D4 pasa a cubrir E4 y E6; S5 iteración 3 suma la consulta de estado por clave. Se nombró E6 (no E4) porque E4 y E5 ya existen en S5.2.
+- Pendiente: `documentos/04` sigue desalineado (Redis, CQRS, Kafka, Saga); el entregable sí tiene la fila de E6 en S4. Revisar si ADR-004 debe mencionar la consulta de estado y el reintento del cliente.
+
+### 2026-12-01 — ADR-004 con reintento del cliente y S4 alineada
+- ADR-004 (`documentos/06` y `entregables/`): contexto con el reintento tras un corte de red (E6), consulta del estado de la operación por Idempotency-Key, claves ≥ 24 h y prueba de reintento tras corte simulado.
+- `documentos/04` reescrita desde la S5 (ya no propone Redis, CQRS, Kafka, Saga ni Ledger/Payments separados); ahora incluye E4, E5 y E6 y coincide con el entregable. Se resolvió la inconsistencia (1) del 2026-11-30.
+
+### 2026-12-02 — Correcciones de `notas-para-claude.txt` (S1–S8 y entregable)
+- **SLA:** 99,95% mensual del flujo de pagos, definido por la empresa de desarrollo (R7, E1, D1, ADR-002/009). Reemplaza la decisión del 2026-11-21 de no tener SLA.
+- **CAP / Vasa:** enfoque en disponibilidad. Consistencia sale del top 5 y de los drivers (queda como requisito funcional de RF3); entra observabilidad como #5. Drivers: D1 disponibilidad, D2 desempeño, D3 seguridad, D4 configurabilidad, D5 observabilidad.
+- **Solo 3 escenarios:** eliminados E4, E5 y E6.
+- **E3:** hasta 1.000 RPM desde 10 IP, límites por IP y por cuenta, dimensionamiento con la ley de Little (L ≈ 33).
+- **S4:** reescrita solo para E1–E3, explicando cada táctica (qué hace, uso, medida) y los patrones con su costo.
+- **C4:** eliminadas la vista de despliegue y las dos dinámicas, que no se pidieron.
+- **S7:** matriz recalculada (total 59; filtrada 36).
+- **Verificación contra el curso:** nombres y ramas de las tácticas, patrones (Redundant Spare, Circuit Breaker, Throttling, Load Balancer, Security Gateway), tabla de "nueves" y ejemplo de SLA. Fuera del material: ley de Little, Outbox, Idempotency Key, step-up.
+- **Pendiente:** preparar la pregunta "disponibilidad frente a RPO = 0"; el ADR-001 conserva la transacción local del pago como criterio (RF3).
