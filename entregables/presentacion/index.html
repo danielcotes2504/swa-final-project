@@ -140,10 +140,8 @@ svg .s{font-size:12px;fill:var(--ink2)}
 .dia span{position:absolute;right:12px;bottom:10px;font-size:12px;font-weight:700;background:var(--ink);color:#fff;padding:4px 11px;border-radius:99px}
 .split{flex:1;min-height:0;display:grid;grid-template-columns:1fr 430px;gap:20px}
 .col{display:flex;flex-direction:column;gap:12px;min-height:0}
-.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.thumbs .card{cursor:zoom-in;padding:10px 13px}
-.thumbs b{display:block;font-size:14.5px}.thumbs span{font-size:12.5px;color:var(--ink2)}
 .mini td{font-size:14px;padding:5px 8px}
+.comp td{font-size:15px;padding:8px 6px;line-height:1.35}.comp .lbl{font-size:14px}
 #zoom{position:fixed;inset:0;background:#fffffffa;z-index:50;display:none;overflow:hidden;cursor:grab}
 #zoom.on{display:block}
 #zoom img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}
@@ -443,13 +441,13 @@ svg .s{font-size:12px;fill:var(--ink2)}
 </section>
 
 <!-- 9 -->
-<section class="slide" data-min="2" data-who="a" data-title="C4 nivel 3">
+<section class="slide" data-min="2" data-who="a" data-title="C4 nivel 3 · componentes">
   <div class="kicker">Diseño · modelo C4, nivel 3</div>
-  <h2>El corazón del dinero: <span class="g">servicio de Transacciones</span></h2>
-  <div style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 640px;gap:20px">
+  <h2>Por dentro de <span class="g">cada servicio</span></h2>
+  <div class="tabs"><button>Transacciones</button><button>Worker</button><button>Identidad</button><button>Clientes y Tenants</button><button>Notificaciones</button></div>
+  <div class="step"><div class="split" style="grid-template-columns:1fr 640px">
     <div class="dia" data-img="03-componentes-transacciones"><img alt="Componentes del servicio de Transacciones"><span>Clic para ampliar</span></div>
-    <div class="col">
-      <div class="card in" style="padding:10px 16px"><table class="mini">
+    <div class="col"><div class="card in" style="padding:10px 16px"><table class="mini">
         <tr><td><b>Payments API</b></td><td>P2P, QR, recargas, retiros, alcancías</td></tr>
         <tr><td><b>Idempotency Filter</b></td><td>Repetir no vuelve a cobrar</td></tr>
         <tr><td><b>Risk &amp; Limits Evaluator</b></td><td>Decide el step-up con datos locales</td></tr>
@@ -457,16 +455,17 @@ svg .s{font-size:12px;fill:var(--ink2)}
         <tr><td><b>Tenant Config Cache</b></td><td>Sin llamar a Clientes en el pago</td></tr>
         <tr><td><b>Ledger Module</b></td><td>Doble entrada append-only y outbox</td></tr>
         <tr><td><b>CyberSource Adapter</b></td><td>Timeouts, retry y circuit breaker</td></tr>
-        <tr><td><b>Webhook Inbox Handler</b></td><td>Deduplica y aplica una sola vez</td></tr></table></div>
-      <h3 style="margin:0">Los demás componentes (clic para ver)</h3>
-      <div class="thumbs">
-        <div class="card" data-img="04-componentes-worker"><b>Worker</b><span>Recurrentes con líder por lease, outbox y reportes.</span></div>
-        <div class="card" data-img="05-componentes-identidad"><b>Identidad</b><span>Tokens, dispositivos, step-up y auditoría.</span></div>
-        <div class="card" data-img="06-componentes-clientes"><b>Clientes y Tenants</b><span>Onboarding, KYC y configuración por tenant.</span></div>
-        <div class="card" data-img="07-componentes-notificaciones"><b>Notificaciones</b><span>Eventos, plantillas, preferencias y canales.</span></div>
-      </div>
-    </div>
-  </div>
+        <tr><td><b>Webhook Inbox Handler</b></td><td>Deduplica y aplica una sola vez</td></tr></table></div></div></div></div>
+  <div class="step"><div class="dia" data-img="04-componentes-worker"><img alt="Componentes del Worker"><span>Clic para ampliar</span></div>
+    <div class="grid c4" style="margin-top:14px;gap:12px"><div class="card accent in" style="--d:0.0"><h3 style="font-size:18px;margin-bottom:4px">Job Scheduler</h3><p>Pagos programados y recurrentes, con un solo líder por lease.</p></div><div class="card accent in" style="--d:0.5"><h3 style="font-size:18px;margin-bottom:4px">Batch Executor</h3><p>Lotes pequeños; pausa cuando hay pagos en tiempo real.</p></div><div class="card accent in" style="--d:1.0"><h3 style="font-size:18px;margin-bottom:4px">Outbox Relay</h3><p>Publica en el bus los eventos del outbox.</p></div><div class="card accent in" style="--d:1.5"><h3 style="font-size:18px;margin-bottom:4px">Reconciliation &amp; Reports</h3><p>Conciliación y comisiones sobre la réplica legible.</p></div></div></div>
+  <div class="step"><div class="split">
+    <div class="dia" data-img="05-componentes-identidad"><img alt="Componentes del servicio de Identidad"><span>Clic para ampliar</span></div>
+    <div class="col"><div class="card in" style="padding:12px 16px"><table class="comp"><tr><td><b>Auth API</b><br><span class="lbl">Login, MFA, PIN, biometría y dispositivos</span></td></tr><tr><td><b>Token Service</b><br><span class="lbl">JWT de 15 min y refresh rotable</span></td></tr><tr><td><b>Step-up Challenge</b><br><span class="lbl">Segundo factor que no es SMS</span></td></tr><tr><td><b>Device Registry · Account Protection</b><br><span class="lbl">Confianza del dispositivo, bloqueo y revocación</span></td></tr><tr><td><b>Audit Log Writer</b><br><span class="lbl">Registro inmutable</span></td></tr><tr><td><b>Event Relay · Twilio Adapter</b><br><span class="lbl">Eventos y OTP de enrolamiento</span></td></tr></table></div></div></div></div>
+  <div class="step"><div class="split">
+    <div class="dia" data-img="06-componentes-clientes"><img alt="Componentes del servicio de Clientes y Tenants"><span>Clic para ampliar</span></div>
+    <div class="col"><div class="card in" style="padding:12px 16px"><table class="comp"><tr><td><b>Onboarding API</b><br><span class="lbl">Alta de personas, negocios, comercios y agentes</span></td></tr><tr><td><b>KYC Manager · Shufti Adapter</b><br><span class="lbl">Estados del KYC y revisión manual</span></td></tr><tr><td><b>KYC Webhook Inbox</b><br><span class="lbl">Deduplica los callbacks</span></td></tr><tr><td><b>Tenant Configuration Module</b><br><span class="lbl">Configuración versionada por tenant</span></td></tr><tr><td><b>Contacts &amp; Groups</b><br><span class="lbl">Contactos y grupos de pago</span></td></tr><tr><td><b>Back-office API · Event Relay</b><br><span class="lbl">RBAC, auditoría y eventos</span></td></tr></table></div></div></div></div>
+  <div class="step"><div class="dia" data-img="07-componentes-notificaciones"><img alt="Componentes del servicio de Notificaciones"><span>Clic para ampliar</span></div>
+    <div class="grid c4" style="margin-top:14px;gap:12px"><div class="card accent in" style="--d:0.0"><h3 style="font-size:18px;margin-bottom:4px">Event Consumers</h3><p>Inbox idempotente, reintentos y cola de fallidos.</p></div><div class="card accent in" style="--d:0.5"><h3 style="font-size:18px;margin-bottom:4px">Template Renderer</h3><p>Plantillas por tenant e idioma, con caché local.</p></div><div class="card accent in" style="--d:1.0"><h3 style="font-size:18px;margin-bottom:4px">Preference Manager</h3><p>Respeta las preferencias del usuario.</p></div><div class="card accent in" style="--d:1.5"><h3 style="font-size:18px;margin-bottom:4px">Push · Email · SMS</h3><p>Adaptadores con retry y circuit breaker.</p></div></div></div>
 </section>
 
 <!-- 10 -->
@@ -634,7 +633,7 @@ const N=[
 ["Los tres primeros drivers tienen escenario; D4 y D5 completan el top 5 y se verifican con su medida.","Mencionar las restricciones que más pesan: Azure (R1), la región del regulador (R1a), el stack (R2) y el SLA (R7).","Preocupaciones: medir, no sobrediseñar, capacidad del equipo y costo.","Transición: Andrés muestra cómo se diseñó con ADD, en seis iteraciones: estructura general y una por driver."],
 ["Presentar los cinco criterios, que salen de los drivers. Recorrer la tabla por grupos: los cuatro monolíticos caen por tolerancia a fallos o por no encajar; SOA, microservicios y espacio, por costo.","Basada en eventos tiene buenas calificaciones, pero como estilo único deja el saldo con consistencia eventual: se usa solo el broker para integrar.","Paso 2: hay más de un conjunto de características, así que un monolito no basta. Se elige una base por dominio, variante del estilo, para no tener un punto de falla común.","Decir lo que se acepta como costo. El monolito modular es el plan de contingencia."],
 ["Nivel 1: quién usa el sistema y de qué proveedores depende. Ampliar con clic si hace falta.","Nivel 2: seguir un pago: app → Gateway → Transacciones → BD del Ledger. El Worker publica el outbox en el bus y Notificaciones consume.","Señalar que el pago no llama a otros servicios: la configuración del tenant está en caché local.","Despliegue en Azure Container Apps con al menos dos réplicas en zonas distintas."],
-["Volver a ubicar: estamos dentro del servicio de Transacciones del nivel 2.","Contar una transferencia: Payments API → Idempotency Filter → Risk & Limits → Fee Engine → Ledger Module, que escribe asientos y outbox en la misma transacción.","Contar un webhook duplicado: el Inbox deduplica por id de evento y aplica el efecto una sola vez.","Mencionar en una línea los otros componentes; abrir alguno solo si preguntan."],
+["Transacciones (1 min): contar una transferencia (Payments API → Idempotency Filter → Risk & Limits → Fee Engine → Ledger Module, que escribe asientos y outbox en la misma transacción) y un webhook duplicado, que el Inbox aplica una sola vez.","Worker (30 s): un líder por lease, lotes que ceden ante los pagos, outbox hacia el bus y reportes sobre la réplica. Así se ataca la contención de E2.","Identidad (10 s): tokens de 15 min, step-up y auditoría inmutable.","Clientes y Tenants (10 s): onboarding, KYC y configuración por tenant, propagada por eventos.","Notificaciones (10 s): consume eventos fuera de la transacción del pago."],
 ["Leer una fila completa como ejemplo: E1 → Redundant Spare → réplica síncrona del ledger → ADR-002.","Cada táctica responde a un escenario; lo que no tenía escenario se descartó: Redis, CQRS, Event Sourcing, Cosmos DB, Kafka y Saga."],
 ["Mostrar el registro: nueve decisiones, con contexto, alternativas, decisión, consecuencias y cumplimiento.","ADR-002 (un minuto): por qué Business Critical y no General Purpose; qué pasa ante la caída de una región.","ADR-003 (un minuto): outbox en la misma transacción; entrega al menos una vez; consumidores idempotentes.","ADR-006 (un minuto): por qué no SMS; Transacciones valida el step-up token sin llamar a Identidad. Devolver la palabra a Daniel."],
 ["Explicar la escala: probabilidad e impacto de 1 a 3. Solo se registran riesgos futuros; las caídas actuales son problemas.","Matriz: señalar R-08, R-09 y R-12. Clic en un riesgo para ver su mitigación.","Concentración: lo transversal y Transacciones y Ledger, como cabe en el corazón del dinero.","Mitigaciones: todos tienen acción, ADR, dueño y verificación en el documento. R-12 se evita: confirmar la región antes de construir."],
@@ -656,7 +655,7 @@ const steps=s=>$$('.step',s),cum=i=>slides.slice(0,i+1).reduce((a,s)=>a+ +s.data
 const mmss=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 function count(root){if(document.body.classList.contains('static')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
  $$('[data-count]',root).filter(e=>e.offsetParent).forEach(e=>{const end=+e.dataset.count,s=performance.now();(function f(t){const k=Math.min(1,(t-s)/1100);e.textContent=Math.round(end*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(s)})}
-function noteHTML(){const s=slides[cur],n=N[cur];return `<p><b>${cur+1}. ${s.dataset.title}</b> · ${WHO[s.dataset.who]} · ${mmss(s.dataset.min*60)} (terminar en ${mmss(cum(cur)*60)})</p><ul>${n.map((x,i)=>`<li${steps(s).length&&cur===4&&i===stp?' style="font-weight:700"':''}>${x}</li>`).join('')}</ul>`+(cur===12?'<p style="margin-top:10px"><b>Preguntas probables</b></p><ul>'+QA.map(q=>`<li><b>${q[0]}</b> ${q[1]}</li>`).join('')+'</ul>':'')}
+function noteHTML(){const s=slides[cur],n=N[cur];return `<p><b>${cur+1}. ${s.dataset.title}</b> · ${WHO[s.dataset.who]} · ${mmss(s.dataset.min*60)} (terminar en ${mmss(cum(cur)*60)})</p><ul>${n.map((x,i)=>`<li${steps(s).length&&(cur===4||cur===8)&&i===stp?' style="font-weight:700"':''}>${x}</li>`).join('')}</ul>`+(cur===12?'<p style="margin-top:10px"><b>Preguntas probables</b></p><ul>'+QA.map(q=>`<li><b>${q[0]}</b> ${q[1]}</li>`).join('')+'</ul>':'')}
 function show(i,k=0){const changed=i!==cur||!slides[i].classList.contains('on');cur=i;const s=slides[i],st=steps(s);stp=Math.max(0,Math.min(k,st.length-1));
  slides.forEach((x,j)=>x.classList.toggle('on',j===i));st.forEach((x,j)=>{x.classList.toggle('on',j===stp);x.style.display=''});grow(s);$$('.tabs button',s).forEach((b,j)=>b.classList.toggle('on',j===stp));
  $('#who').textContent=WHO[s.dataset.who];$('#pg').textContent=`${i+1} / ${slides.length}`;$('#fill').style.width=`${cum(i)/20*100}%`;$('#help').style.display=i?'none':'';
