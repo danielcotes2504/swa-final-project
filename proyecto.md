@@ -237,3 +237,7 @@ Reescritura en **.NET 10** con:
 - `entregable/`: `README.md` (documento sintetizado de las ocho secciones y anexo de evolución), `diagramas-c4/` (PNG y DSL) y `presentacion/`. Se eliminó `entregables/` (versión larga, recuperable desde git).
 - `diagramas-c4/` es una copia de `diagramas/`: si se regeneran los diagramas, hay que volver a copiarlos.
 - El `.zip` para subir queda ignorado por git.
+
+### 2026-12-04 — Presentación y guion
+- La presentación ya no muestra quién habla ni reloj, y sus notas y vista del presentador salieron del entregable.
+- `guion/index.html` (no se entrega): texto por diapositiva y paso, preguntas del comité y sincronización con la presentación.

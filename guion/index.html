@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guion · WallPay</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:var(--fs,20px)/1.6 system-ui,sans-serif;background:#0f1424;color:#e8ecf8;height:100vh;display:grid;grid-template-columns:270px 1fr;grid-template-rows:auto 1fr auto}
+header{grid-column:1/3;display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #27304d;font-size:14px}
+header b{margin-right:auto}
+button{font:inherit;font-size:14px;background:#1c2440;color:#e8ecf8;border:1px solid #354066;border-radius:10px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:#6ea8ff}
+#estado{color:#ffb85c}#estado.ok{color:#4fd6a0}
+nav{overflow:auto;border-right:1px solid #27304d;padding:10px;display:flex;flex-direction:column;gap:4px}
+nav button{text-align:left;background:none;border-color:transparent;color:#aab4d4;font-size:13.5px}
+nav button.on{background:#25305a;color:#fff;border-color:#6ea8ff}
+main{overflow:auto;padding:26px 40px 60px}
+.meta{color:#8b96bb;font-size:14px}
+h1{font-size:1.4em;margin:2px 0 4px}
+h2{font-size:.8em;color:#6ea8ff;margin-bottom:18px}
+main p{margin-bottom:.9em;max-width:62ch}
+main b{color:#ffe08a}
+.cue{font-size:.75em;color:#8fd3ff;border-left:3px solid #6ea8ff;padding:4px 12px;background:#182140;border-radius:0 8px 8px 0}
+dt{font-weight:700;color:#ffe08a;margin-top:1em}dd{max-width:62ch}
+footer{grid-column:1/3;display:flex;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #27304d;font-size:14px}
+#sigue{margin-right:auto;color:#8b96bb}
+</style>
+</head>
+<body>
+<header><b>Guion · WallPay (privado, no se entrega)</b><span id="estado">Sin conexión con la presentación</span>
+<button id="abrir">Abrir presentación</button><button id="qa">Preguntas del comité</button><button id="menos">A−</button><button id="mas">A+</button></header>
+<nav id="nav"></nav>
+<main id="texto"></main>
+<footer><span id="sigue"></span><button id="ant">← Anterior</button><button id="sig">Siguiente →</button></footer>
+<script>
+/* [título, minutos, pasos]; cada paso = [nombre, líneas]. Una línea que empieza con ">" es una indicación, no se dice. */
+const G=[
+["Portada y agenda",0.5,[["Portada",[
+"Buenas noches. Somos Daniel Cotes y Andrés Gómez, y vamos a presentar la propuesta de arquitectura de <b>WallPay</b>, una billetera digital y de pagos móviles de Leeward Fintech Group. Los nombres de la empresa y del producto están enmascarados.",
+"La idea central es sencilla: una billetera <b>tiene que estar disponible cuando la gente necesita pagar</b>.",
+"Veremos el contexto, los drivers, el diseño con el modelo C4, las decisiones y los riesgos. Dejamos las preguntas para el final."]]]],
+["El problema",1,[["El problema",[
+"WallPay se lanzó hace un año y hoy opera solo en Curazao, con plan de expandirse a otras islas del Caribe.",
+"Hoy funciona como un <b>monolito distribuido on-premise</b>, y falla todos los días. Según el Product Owner hay unas <b>6 caídas totales al día, de 20 a 30 minutos</b> cada una.",
+"Eso son entre <b>60 y 90 horas al mes</b>, una disponibilidad cercana al 88 a 92 %. Nuestro objetivo, 99,95 %, admite solo <b>21,6 minutos</b>.",
+"Son estimaciones, y eso es parte del problema: <b>la plataforma no está instrumentada</b>.",
+"Además hay lentitud, dobles cobros por webhooks duplicados y reintentos, y cada tenant nuevo exige cambiar código. El resultado: <b>la base de usuarios está disminuyendo</b>. La empresa ya tiene en curso una reescritura en .NET 10 hacia Azure."]]]],
+["Usuarios y requerimientos",1.5,[["Usuarios y requerimientos",[
+"La usan <b>personas</b>, que transfieren, pagan por QR, recargan y ahorran; <b>negocios y comercios</b>, que cobran por QR y pagan comisión; y <b>agentes</b>, puntos físicos que recargan saldo en efectivo o con tarjeta y cobran una comisión.",
+"Por dentro está el <b>back-office</b>, que revisa KYC, aprueba retiros y da soporte. Y a nivel de negocio están los <b>tenants</b>, instituciones o marcas blancas por isla, y el <b>regulador</b>.",
+"El backlog tiene 22 épicas y unas 210 historias, agrupadas en 15 módulos. No vamos a leerlos todos.",
+"Los que condicionan la estructura son el <b>ledger</b> (RF3), las <b>recargas</b> (RF4), los <b>pagos</b> (RF6), el <b>KYC</b> (RF2), el <b>multi-tenant</b> (RF12) y las <b>integraciones</b> (RF13).",
+"Hay ocho tipos de transacción con tarifa configurable, y como proveedores externos CyberSource para tarjetas, Shufti para KYC, Twilio para SMS y OTP, además de email y push."]]]],
+["Objetivos de negocio",1,[["Objetivos",[
+"De ese problema salen cinco objetivos de negocio, y cada uno induce un atributo.",
+"<b>OB1</b>: recuperar la confianza eliminando las caídas; induce disponibilidad.",
+"<b>OB2</b>: atender los picos de quincena y festividades sin perder transacciones, que es cuando más ingresa el negocio; induce desempeño.",
+"<b>OB3</b>: llegar a nuevas islas sin cambiar código; configurabilidad.",
+"<b>OB4</b>: mantener las licencias, KYC, AML y PCI DSS; seguridad.",
+"<b>OB5</b>: cero dobles cobros y cero saldos descuadrados. Lo tratamos como <b>requisito funcional del ledger</b>, apoyado en reintentos seguros."]]]],
+["Atributos y escenarios",2,[
+["Top 5 y árbol de utilidad",[
+"Elegimos las características que cumplen tres condiciones: son una consideración ajena al dominio, influyen en la estructura y son críticas para el éxito.",
+"El top 5 es: <b>disponibilidad, desempeño, seguridad, configurabilidad y observabilidad</b>.",
+"Priorizamos <b>disponibilidad sobre consistencia</b>: ante una partición de red no se pueden garantizar las dos, y perseguir todo lleva a la arquitectura genérica, el caso del Vasa. El ledger sigue sin admitir dobles cobros.",
+"En el árbol de utilidad desarrollamos tres escenarios: E1, E2 y E3.",
+">Pasar a E1."]],
+["E1 · Disponibilidad",[
+"<b>E1</b>: en la hora pico de un día de pago se cae el nodo primario de la base del ledger.",
+"El sistema detecta la falla, la enmascara reintentando lo que está en curso, sigue sobre la réplica e informa al operador.",
+"Medimos: detección en <b>10 segundos</b>, recuperación en <b>60</b>, <b>RPO cero</b>, cero cobros duplicados, máximo 0,5 % de solicitudes fallidas, todo dentro del SLA de 99,95 % que define la empresa de desarrollo.",
+">Pasar a E2."]],
+["E2 · Desempeño",[
+"<b>E2</b>: al mediodía de una quincena llegan unas <b>150 transacciones en 5 minutos</b> mientras corre el batch de recurrentes.",
+"Son apenas 30 por minuto. El problema no es el volumen sino la <b>contención</b>, por eso priorizamos el dinero en línea y diferimos lo demás, en vez de escalar.",
+"Exigimos p95 de 1,5 segundos, p99 de 3, cero solicitudes perdidas y que lo diferido termine en 15 minutos.",
+">Pasar a E3."]],
+["E3 · Seguridad",[
+"<b>E3</b>: un atacante con credenciales robadas, por phishing o SIM swap, intenta de madrugada vaciar cuentas con hasta <b>1.000 solicitudes por minuto desde 10 IP</b>.",
+"Con la ley de Little, simultáneas igual a tasa por tiempo: el pico legítimo es menos de una, y el ataque unas <b>33</b>. Es una cota alta, y obliga a sostener al menos 35 evaluaciones simultáneas.",
+"Como el atacante puede usar más IP, limitamos por IP y también <b>por cuenta</b>.",
+"Medimos: detección en menos de 2 segundos, 0 fondos sin verificación y aviso al titular en menos de 30 segundos."]]]],
+["Drivers, restricciones y preocupaciones",1,[["Drivers",[
+"Los drivers son cinco. <b>D1, D2 y D3</b> corresponden a los tres escenarios; <b>D4</b>, configurabilidad, y <b>D5</b>, observabilidad, completan el top 5, cada uno con su medida verificable.",
+"Las restricciones que más pesan: migrar a <b>Azure</b>, una región aceptada por el regulador, el stack .NET 10 con SQL Server y React Router, y el SLA de 99,95 %.",
+"Y cuatro preocupaciones: medir lo que hoy no se mide, no sobrediseñar para unos 900 usuarios, la capacidad del equipo y el costo de Azure.",
+"Ahora vamos al diseño, hecho con <b>ADD</b> en seis iteraciones: la estructura general y una por driver."]]]],
+["Estilo arquitectónico (ADR-001)",2,[
+["Comparación de estilos",[
+"La primera decisión es el estilo. Derivamos cinco criterios de los drivers: tolerancia a fallos, capacidad de respuesta, transacción local del pago, desplegabilidad y evolutividad, y costo moderado.",
+"Comparamos <b>nueve estilos</b>. Capas, monolito modular y microkernel caen por tolerancia a fallos: una falla tumba todo. Tuberías y filtros no encaja con un flujo interactivo.",
+"SOA, microservicios y basada en espacio caen por costo; microservicios además obligaría a sagas. Basada en eventos puntúa bien, pero como estilo único deja el saldo con consistencia eventual.",
+"La única que cumple los cinco es la <b>arquitectura basada en servicios</b>.",
+">Pasar a «Cuantos y decisión»."]],
+["Cuantos y decisión",[
+"Hay cuatro cuantos con necesidades distintas: Transacciones pide disponibilidad y desempeño; Identidad, seguridad; Clientes y Tenants, configurabilidad; y Notificaciones tolera retraso pero su falla debe quedar aislada. Por eso un solo monolito no basta.",
+"Decidimos <b>cuatro servicios de dominio, una base por dominio, un API Gateway y un broker</b> solo para integrar y notificar. El pago sigue siendo una <b>transacción local</b>.",
+"Aceptamos costos: servicios gruesos que escalan en bloque, pruebas de contrato, el riesgo de que Transacciones crezca como un nuevo monolito y más piezas que operar."]]]],
+["C4 nivel 1 y 2",2,[
+["Nivel 1 · Contexto",[
+"En el <b>nivel de contexto</b>, WallPay es usada por personas, negocios y comercios, agentes y operadores de back-office.",
+"Depende de <b>CyberSource</b> para pagos con tarjeta, <b>Shufti</b> para verificación de identidad, <b>Twilio</b> para SMS y OTP, y de proveedores de email y push.",
+"El alcance es una isla hoy, pero el diseño no debe cambiar para sumar más.",
+">Clic en el diagrama si hay que ampliarlo. Pasar a «Contenedores»."]],
+["Nivel 2 · Contenedores",[
+"En <b>contenedores</b>, la app móvil y el portal entran por el <b>API Gateway</b>, que aplica límites y valida el token.",
+"Detrás están Identidad, Clientes y Tenants, Transacciones y Notificaciones, cada uno con su base.",
+"Sigamos un pago: app, Gateway, Transacciones, base del ledger. El <b>Worker</b> publica los eventos del outbox en el bus y Notificaciones los consume.",
+"Lo importante: <b>el pago no llama a otros servicios</b>; la configuración del tenant está en caché local. Todo se despliega en Azure Container Apps con al menos dos réplicas en zonas distintas."]]]],
+["C4 nivel 3 · componentes",2,[
+["Transacciones",[
+"Dentro de Transacciones, una transferencia pasa por la <b>Payments API</b>, el <b>Idempotency Filter</b>, el <b>Risk and Limits Evaluator</b>, el <b>Fee Engine</b> y el <b>Ledger Module</b>.",
+"El Ledger escribe asientos y outbox <b>en la misma transacción</b>.",
+"Hacia fuera está el adaptador de CyberSource, con timeouts y circuit breaker; y los webhooks entran por un <b>Inbox</b> que deduplica: si llega dos veces, se aplica una.",
+">Pasar a «Worker»."]],
+["Worker",[
+"El <b>Worker</b> saca el trabajo diferido de la API: programados y recurrentes con un solo líder por lease, lotes que ceden ante los pagos, publicación del outbox y reportes sobre la réplica. Así atacamos la contención de E2.",
+">Pasar a «Identidad»."]],
+["Identidad",[
+"<b>Identidad</b> maneja autenticación y dispositivos, emite tokens de 15 minutos, hace el step-up y deja auditoría inmutable.",
+">Pasar a «Clientes y Tenants»."]],
+["Clientes y Tenants",[
+"<b>Clientes y Tenants</b> se encarga del onboarding, el KYC con Shufti y la configuración por tenant, que se propaga por eventos.",
+">Pasar a «Notificaciones»."]],
+["Notificaciones",[
+"Y <b>Notificaciones</b> consume los eventos con un inbox idempotente, reintentos y cola de fallidos, <b>fuera de la transacción del pago</b>."]]]],
+["Trazabilidad",1,[["Trazabilidad",[
+"Aquí se ve que nada está suelto: cada driver baja a tácticas, a elementos y a un ADR.",
+"Por ejemplo, E1: la táctica <b>Redundant Spare</b> se materializa en la réplica síncrona del ledger, decidida en el ADR-002.",
+"Seguridad se cubre con detección, resistencia, reacción y recuperación ante ataques. Configurabilidad, con configuración por tenant y seguridad a nivel de fila; observabilidad, con OpenTelemetry.",
+"Lo que ningún escenario pedía se descartó: Redis, CQRS, Event Sourcing, Cosmos DB, Kafka y Saga."]]]],
+["Decisiones (ADR)",3,[
+["Registro",[
+"Registramos <b>nueve decisiones</b>, cada una con contexto, alternativas, decisión, consecuencias y cumplimiento. Todas están en estado Propuesto.",
+"Ya vimos el estilo. Profundizamos en tres que definen el resultado: el ledger, la mensajería y el step-up.",
+">Pasar a «ADR-002»."]],
+["ADR-002 · Ledger",[
+"<b>ADR-002</b>. E1 pide RPO cero y recuperación en 60 segundos, y hoy no hay réplica.",
+"Descartamos SQL Server en máquinas virtuales, porque el equipo tendría que operar el failover; General Purpose, sin réplica síncrona legible; y Cosmos DB, sin escenario que la motive.",
+"Elegimos <b>Azure SQL Business Critical zona redundante</b>: failover automático y reportes en la réplica. Pagamos más costo, y ante la caída de una región el RPO es mayor que cero.",
+"Se verifica con failovers forzados, primero en preproducción y luego cada trimestre.",
+">Pasar a «ADR-003»."]],
+["ADR-003 · Mensajería",[
+"<b>ADR-003</b>. Hoy los servicios se sincronizan por HTTP y las notificaciones van dentro de la transacción: una falla arrastra a todos.",
+"Usamos <b>Azure Service Bus</b> con <b>Transactional Outbox</b>: el evento se guarda en la misma transacción que el cambio y se publica al menos una vez. Por eso los consumidores son idempotentes, con inbox.",
+"Ganamos aislamiento; pagamos consistencia eventual, con meta de 60 segundos, y más piezas que operar. Operar Kafka o RabbitMQ por nuestra cuenta era excesivo.",
+">Pasar a «ADR-006»."]],
+["ADR-006 · Step-up",[
+"<b>ADR-006</b>. Con credenciales robadas, el SMS no protege ante SIM swap, y los tokens hoy duran 24 horas.",
+"Pedimos un <b>segundo factor ligado al dispositivo</b> en operaciones de riesgo, tokens de 15 minutos, 100 solicitudes por minuto por IP y restricción tras 5 intentos fallidos por cuenta.",
+"Transacciones valida el token de step-up <b>sin llamar a Identidad</b>.",
+"Pagamos fricción, posibles falsos positivos y una recuperación de cuenta más compleja. La prueba: sin dispositivo vinculado ni token, la transferencia siempre se rechaza."]]]],
+["Análisis de riesgos",2,[
+["Matriz 3 × 3",[
+"Calificamos probabilidad por impacto, de 1 a 3. Solo registramos <b>riesgos futuros</b>; las caídas actuales ya son problemas.",
+"Hay <b>15 riesgos: 6 altos y 9 medios</b>, todos con mitigación.",
+"Destacamos <b>R-08</b>, no tener línea base; <b>R-09</b>, que la migración descuadre saldos; y <b>R-12</b>, que el regulador no acepte la región.",
+">Clic en R-08, R-09 o R-12 para mostrar la mitigación. Pasar a «Dónde se concentran»."]],
+["Dónde se concentran",[
+"De 59 puntos, la mayor parte es <b>transversal</b>, 18, y entre los componentes lidera <b>Transacciones y Ledger</b> con 14, como cabe en el corazón del dinero.",
+"Filtrando solo los altos quedan 36 puntos, la mitad transversales: medición, migración y región.",
+"Gateway y Notificaciones no tienen riesgos registrados, y eso hay que revisarlo.",
+">Pasar a «Mitigaciones»."]],
+["Mitigaciones",[
+"Cada riesgo tiene acción, ADR, dueño y verificación en el documento.",
+"Para R-08, instrumentar antes del cutover; para R-09, ensayos y conciliación por cuenta con rollback. <b>R-12 se evita</b>: se confirma la región antes de construir."]]]],
+["Cierre",1,[
+["Cierre",[
+"Para cerrar. El diseño cubre E1 ante falla de nodo o de zona, E2 al eliminar la contención y E3 con límites, detección y step-up.",
+"Queda abierto: la caída de una región, la región aceptada por el regulador, el nivel del bus, la migración de saldos y la capacidad del equipo.",
+"Los siguientes pasos son instrumentar, forzar un failover, hacer la prueba de carga y una lluvia de riesgos.",
+"El objetivo es pasar de <b>60 a 90 horas de caída al mes a un máximo de 21,6 minutos</b>, y verificarlo midiendo. Muchas gracias; quedamos atentos a sus preguntas."]],
+["Trade-offs y sensibilidad (apoyo)",[
+">Solo si preguntan.",
+"Los principales trade-offs: Business Critical mejora disponibilidad y empeora costo; el bus aísla pero pierde consistencia inmediata; el step-up da seguridad y quita comodidad; la base compartida abarata pero aísla menos; los servicios gruesos simplifican pero escalan en bloque.",
+"Puntos de sensibilidad: réplicas y zonas, tamaño de los lotes del Worker, reglas de riesgo, límites y vida del token."]]]]
+];
+const QA=[
+["¿Por qué no un monolito modular?","La caída de Notificaciones, jobs o Identidad no debe tumbar los pagos, y la empresa ya reescribe en tres servicios. Es nuestro plan de contingencia."],
+["¿No es sobrediseño para 900 usuarios?","Cada elemento responde a un escenario; la causa del dolor es la contención, no el volumen."],
+["¿Por qué disponibilidad y a la vez réplica síncrona?","RPO cero es no perder dinero al recuperarse; la réplica en otra zona permite el failover sin pérdida, con algo de latencia de escritura."],
+["¿De dónde sale el 99,95 %?","Lo define la empresa de desarrollo: 21,6 minutos al mes. Un failover de 60 segundos cabe."],
+["¿Y si cae Identidad?","Los pagos con un token vigente siguen; no hay sesiones ni step-ups nuevos."],
+["¿Y un webhook duplicado?","El inbox deduplica y aplica el efecto en la misma transacción."],
+["¿Cómo agregan una isla?","Es un alta de datos: tarifas, límites, moneda, idiomas y plantillas, propagados por eventos."],
+["¿Qué es lo más débil?","La migración de saldos, la región aceptada por el regulador y que las cifras aún no se han medido."]];
+
+const $=s=>document.querySelector(s);
+let i=0,k=0,deck=null,vistaQA=false,fs=20;
+const canal=window.BroadcastChannel?new BroadcastChannel('wallpay'):null;
+function enviar(c,extra){const m={wp:'orden',c,id:Date.now()+Math.random(),...extra};canal&&canal.postMessage(m);deck&&!deck.closed&&deck.postMessage(m,'*')}
+function recibir(m){if(!m||m.wp!=='estado'||!G[m.i])return;$('#estado').textContent='● Sincronizado';$('#estado').className='ok';
+ if(m.i!==i||m.k!==k){i=m.i;k=m.k;vistaQA=false;pintar()}}
+if(canal)canal.onmessage=e=>recibir(e.data);
+addEventListener('message',e=>recibir(e.data));
+
+function pintar(){const [t,min,pasos]=G[i],p=pasos[k]||pasos[0];
+ $('#texto').innerHTML=vistaQA?'<h1>Preguntas del comité</h1><dl>'+QA.map(q=>`<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('')+'</dl>'
+ :`<div class="meta">Diapositiva ${i+1} de ${G.length} · ~${String(min).replace('.',',')} min${pasos.length>1?` · paso ${k+1} de ${pasos.length}`:''}</div><h1>${t}</h1><h2>${p[0]}</h2>`+p[1].map(l=>l[0]==='>'?`<p class="cue">${l.slice(1)}</p>`:`<p>${l}</p>`).join('');
+ $('#texto').scrollTop=0;
+ const s=pasos[k+1]?pasos[k+1][0]:G[i+1]?G[i+1][0]:'preguntas';$('#sigue').textContent='Sigue: '+s;
+ [...$('#nav').children].forEach((b,j)=>b.classList.toggle('on',j===i));$('#nav').children[i].scrollIntoView({block:'nearest'})}
+/* mueve el guion y pide lo mismo a la presentación; sin conexión, el guion funciona solo */
+function ir(a,b=0){i=a;k=b;vistaQA=false;pintar();enviar('ir',{i,k})}
+function sig(){if(k<G[i][2].length-1)ir(i,k+1);else if(i<G.length-1)ir(i+1)}
+function ant(){if(k>0)ir(i,k-1);else if(i>0)ir(i-1,G[i-1][2].length-1)}
+
+G.forEach((d,j)=>{const b=document.createElement('button');b.textContent=`${j+1}. ${d[0]}`;b.onclick=()=>{b.blur();ir(j)};$('#nav').appendChild(b)});
+$('#sig').onclick=e=>{e.target.blur();sig()};$('#ant').onclick=e=>{e.target.blur();ant()};
+$('#abrir').onclick=e=>{e.target.blur();deck=window.open(`../entregable/presentacion/index.html#${i+1}.${k+1}`,'wallpay-deck')};
+$('#qa').onclick=e=>{e.target.blur();vistaQA=!vistaQA;pintar()};
+const letra=d=>{fs=Math.max(14,Math.min(34,fs+d));document.body.style.setProperty('--fs',fs+'px')};
+$('#mas').onclick=()=>letra(2);$('#menos').onclick=()=>letra(-2);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();sig()}
+ else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();ant()}});
+pintar();enviar('estado');
+</script>
+</body>
+</html>

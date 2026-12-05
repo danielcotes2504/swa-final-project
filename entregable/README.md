@@ -539,13 +539,13 @@ Cuando hay varios riesgos en una celda se toma el mayor; «—» indica que no s
 ## 8.1 Presentación
 [`presentacion/index.html`](presentacion/index.html): 20 minutos.
 
-| Bloque | Min | Presenta |
-|---|---|---|
-| Contexto del problema: requerimientos y usuarios | 3 | Daniel |
-| Drivers: metas, atributos, escenarios, restricciones y preocupaciones | 4 | Daniel |
-| Diseño: estilo y C4 hasta componentes | 7 | Andrés |
-| Decisiones de arquitectura (ADR) | 3 | Andrés |
-| Análisis de riesgos y cierre | 3 | Daniel |
+| Bloque | Min |
+|---|---|
+| Contexto del problema: requerimientos y usuarios | 3 |
+| Drivers: metas, atributos, escenarios, restricciones y preocupaciones | 4 |
+| Diseño: estilo y C4 hasta componentes | 7 |
+| Decisiones de arquitectura (ADR) | 3 |
+| Análisis de riesgos y cierre | 3 |
 
 ## 8.2 Árbol de utilidad
 E1 · falla de la BD del ledger **(H, H)** · E2 · contención en el pico **(H, M)** · E3 · toma de cuenta **(H, M)**.
