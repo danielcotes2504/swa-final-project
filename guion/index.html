@@ -6,16 +6,14 @@
 <title>Guion · WallPay</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:var(--fs,20px)/1.6 system-ui,sans-serif;background:#0f1424;color:#e8ecf8;height:100vh;display:grid;grid-template-columns:270px 1fr;grid-template-rows:auto 1fr auto}
-header{grid-column:1/3;display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #27304d;font-size:14px}
-header b{margin-right:auto}
+body{font:var(--fs,20px)/1.6 system-ui,sans-serif;background:#0f1424;color:#e8ecf8;height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #27304d;font-size:14px}
+#ir{flex:1 1 100%;min-width:0;font:inherit;font-weight:700;background:#25305a;color:#fff;border:1px solid #6ea8ff;border-radius:10px;padding:8px 10px}
+#barra{flex:1 1 100%;height:4px;background:#27304d;border-radius:4px}#avance{display:block;height:100%;background:#6ea8ff;border-radius:4px}
 button{font:inherit;font-size:14px;background:#1c2440;color:#e8ecf8;border:1px solid #354066;border-radius:10px;padding:8px 14px;cursor:pointer}
 button:hover{border-color:#6ea8ff}
-#estado{color:#ffb85c}#estado.ok{color:#4fd6a0}
-nav{overflow:auto;border-right:1px solid #27304d;padding:10px;display:flex;flex-direction:column;gap:4px}
-nav button{text-align:left;background:none;border-color:transparent;color:#aab4d4;font-size:13.5px}
-nav button.on{background:#25305a;color:#fff;border-color:#6ea8ff}
-main{overflow:auto;padding:26px 40px 60px}
+#estado{color:#ffb85c;margin-right:auto}#estado.ok{color:#4fd6a0}
+main{overflow:auto;padding:18px 18px 48px}
 .meta{color:#8b96bb;font-size:14px}
 h1{font-size:1.4em;margin:2px 0 4px}
 h2{font-size:.8em;color:#6ea8ff;margin-bottom:18px}
@@ -23,14 +21,14 @@ main p{margin-bottom:.9em;max-width:62ch}
 main b{color:#ffe08a}
 .cue{font-size:.75em;color:#8fd3ff;border-left:3px solid #6ea8ff;padding:4px 12px;background:#182140;border-radius:0 8px 8px 0}
 dt{font-weight:700;color:#ffe08a;margin-top:1em}dd{max-width:62ch}
-footer{grid-column:1/3;display:flex;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid #27304d;font-size:14px}
-#sigue{margin-right:auto;color:#8b96bb}
+footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid #27304d;font-size:14px}
+#sigue{flex:1 1 100%;color:#8b96bb}
+footer button{flex:1;padding:12px}
 </style>
 </head>
 <body>
-<header><b>Guion · WallPay (privado, no se entrega)</b><span id="estado">Sin conexión con la presentación</span>
-<button id="abrir">Abrir presentación</button><button id="qa">Preguntas del comité</button><button id="menos">A−</button><button id="mas">A+</button></header>
-<nav id="nav"></nav>
+<header><select id="ir" aria-label="Diapositiva actual"></select><div id="barra"><i id="avance"></i></div><span id="estado">Sin conexión</span>
+<button id="abrir">Abrir presentación</button><button id="qa">Preguntas</button><button id="menos">A−</button><button id="mas">A+</button></header>
 <main id="texto"></main>
 <footer><span id="sigue"></span><button id="ant">← Anterior</button><button id="sig">Siguiente →</button></footer>
 <script>
@@ -134,6 +132,7 @@ const G=[
 ["Registro",[
 "Registramos <b>nueve decisiones</b>, cada una con contexto, alternativas, decisión, consecuencias y cumplimiento. Todas están en estado Propuesto.",
 "Ya vimos el estilo. Profundizamos en tres que definen el resultado: el ledger, la mensajería y el step-up.",
+">Si preguntan por otro ADR: botón «Preguntas».",
 ">Pasar a «ADR-002»."]],
 ["ADR-002 · Ledger",[
 "<b>ADR-002</b>. E1 pide RPO cero y recuperación en 60 segundos, y hoy no hay réplica.",
@@ -177,6 +176,12 @@ const G=[
 "Puntos de sensibilidad: réplicas y zonas, tamaño de los lotes del Worker, reglas de riesgo, límites y vida del token."]]]]
 ];
 const QA=[
+["¿Por qué solo profundizan en algunos de los 9 ADR?","Registramos nueve. Ampliamos el del estilo, que condiciona a los demás, y los que más pesan en los tres escenarios y tienen trade-offs fuertes: 002, 003 y 006. Los demás están en el documento y podemos entrar en cualquiera."],
+["ADR-004 · Idempotencia y ledger","Los webhooks duplicados y los reintentos causan dobles cobros. Descartamos bloqueos o transacciones distribuidas, por caros y frágiles, y la saga, porque el pago no cruza servicios. Exigimos Idempotency-Key, un inbox que deduplica y un ledger de doble entrada append-only; el estado de la operación se consulta por la clave. Pagamos tablas que hay que depurar, una máquina de estados y que la app maneje la clave. Se prueba entregando el mismo webhook varias veces: un solo asiento."],
+["ADR-005 · Worker","El batch y los reportes compiten con los pagos. Descartamos agrandar la base, que no ataca la causa, y Redis con CQRS, que ningún escenario pide. Un Worker con líder único procesa lotes pequeños que ceden ante los pagos. Pagamos que lo diferido tarde más, con meta de 15 minutos, y aún comparte la base del ledger (R-04). Se prueba con la carga de E2 y el batch activo."],
+["ADR-007 · Multi-tenancy con RLS","Cada isla tiene su configuración y hoy exige código. Descartamos una base por tenant, costo sin beneficio con una sola isla, y un esquema por tenant, difícil de migrar. Base compartida con tenant_id, filtro en el ORM y seguridad a nivel de fila; la configuración se propaga por eventos. Pagamos el vecino ruidoso, un pequeño costo de desempeño y hasta 60 segundos de retraso. Se prueba intentando leer datos de otro tenant: debe fallar."],
+["ADR-008 · Container Apps","Una sola instancia por servicio mantiene los puntos únicos de falla. Descartamos migrar tal cual y Kubernetes administrado, con una operación que cuatro servicios no justifican. Container Apps con al menos dos réplicas en zonas distintas. Pagamos el doble de cómputo mínimo y dependencia del proveedor, mitigada con contenedores estándar. Se prueba bajando una réplica."],
+["ADR-009 · Observabilidad","Hoy no se mide nada, así que no se puede verificar el SLA. Descartamos seguir sin instrumentar y herramientas propietarias que acoplan el código. OpenTelemetry hacia Azure Monitor, con línea base antes del cutover. Pagamos ingesta, trabajo en cada servicio y cuidado con los datos sensibles. Se comprueba que cada solicitud lleve id de correlación."],
 ["¿Por qué no un monolito modular?","La caída de Notificaciones, jobs o Identidad no debe tumbar los pagos, y la empresa ya reescribe en tres servicios. Es nuestro plan de contingencia."],
 ["¿No es sobrediseño para 900 usuarios?","Cada elemento responde a un escenario; la causa del dolor es la contención, no el volumen."],
 ["¿Por qué disponibilidad y a la vez réplica síncrona?","RPO cero es no perder dinero al recuperarse; la réplica en otra zona permite el failover sin pérdida, con algo de latencia de escritura."],
@@ -200,13 +205,14 @@ function pintar(){const [t,min,pasos]=G[i],p=pasos[k]||pasos[0];
  :`<div class="meta">Diapositiva ${i+1} de ${G.length} · ~${String(min).replace('.',',')} min${pasos.length>1?` · paso ${k+1} de ${pasos.length}`:''}</div><h1>${t}</h1><h2>${p[0]}</h2>`+p[1].map(l=>l[0]==='>'?`<p class="cue">${l.slice(1)}</p>`:`<p>${l}</p>`).join('');
  $('#texto').scrollTop=0;
  const s=pasos[k+1]?pasos[k+1][0]:G[i+1]?G[i+1][0]:'preguntas';$('#sigue').textContent='Sigue: '+s;
- [...$('#nav').children].forEach((b,j)=>b.classList.toggle('on',j===i));$('#nav').children[i].scrollIntoView({block:'nearest'})}
+ $('#ir').value=i;$('#avance').style.width=`${(i+1)/G.length*100}%`}
 /* mueve el guion y pide lo mismo a la presentación; sin conexión, el guion funciona solo */
 function ir(a,b=0){i=a;k=b;vistaQA=false;pintar();enviar('ir',{i,k})}
 function sig(){if(k<G[i][2].length-1)ir(i,k+1);else if(i<G.length-1)ir(i+1)}
 function ant(){if(k>0)ir(i,k-1);else if(i>0)ir(i-1,G[i-1][2].length-1)}
 
-G.forEach((d,j)=>{const b=document.createElement('button');b.textContent=`${j+1}. ${d[0]}`;b.onclick=()=>{b.blur();ir(j)};$('#nav').appendChild(b)});
+G.forEach((d,j)=>$('#ir').add(new Option(`${j+1}/${G.length} · ${d[0]}`,j)));
+$('#ir').onchange=e=>{e.target.blur();ir(+e.target.value)};
 $('#sig').onclick=e=>{e.target.blur();sig()};$('#ant').onclick=e=>{e.target.blur();ant()};
 $('#abrir').onclick=e=>{e.target.blur();deck=window.open(`../entregable/presentacion/index.html#${i+1}.${k+1}`,'wallpay-deck')};
 $('#qa').onclick=e=>{e.target.blur();vistaQA=!vistaQA;pintar()};
