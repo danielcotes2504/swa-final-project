@@ -232,3 +232,8 @@ Reescritura en **.NET 10** con:
 - Deducido, no tomado de las tablas por estilo: el costo $$$$$ de basada en espacio (matriz de selección, otra escala).
 
 - Por pedido del usuario: se eliminaron `diagramas/dot/` y `entregables/diagramas/` (PNG duplicados). El entregable enlaza a `../diagramas/png/` y `render.py` ya no guarda el DOT.
+
+### 2026-12-04 — Carpeta final `entregable/`
+- `entregable/`: `README.md` (documento sintetizado de las ocho secciones y anexo de evolución), `diagramas-c4/` (PNG y DSL) y `presentacion/`. Se eliminó `entregables/` (versión larga, recuperable desde git).
+- `diagramas-c4/` es una copia de `diagramas/`: si se regeneran los diagramas, hay que volver a copiarlos.
+- El `.zip` para subir queda ignorado por git.

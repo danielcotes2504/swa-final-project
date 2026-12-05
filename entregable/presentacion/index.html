@@ -620,7 +620,7 @@ bars('#bq',[["Seguridad",19],["Disponibilidad",18],["Configurabilidad",6],["Obse
 
 $$('.dots').forEach(d=>d.innerHTML=Array.from({length:+d.dataset.n},(_,i)=>`<i style="--i:${i}${+d.dataset.n===1?';width:12px':''}"></i>`).join(''));
 $$('.stream').forEach(s=>{const n=+s.dataset.n,t=+s.dataset.s;s.innerHTML=Array.from({length:n},(_,i)=>`<i style="top:${10+(i*17)%34}px;background:${s.dataset.c};animation-duration:${t}s;animation-delay:-${(i*t/n).toFixed(2)}s"></i>`).join('')});
-const SRC=n=>`../../diagramas/png/${n}.png`;
+const SRC=n=>`../diagramas-c4/${n}.png`;
 $$('.dia').forEach(d=>$('img',d).src=SRC(d.dataset.img));
 
 /* ---------- notas del presentador ---------- */
